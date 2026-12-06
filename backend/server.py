@@ -1650,20 +1650,17 @@ class PondIQApp:
         if not self.demo_reset_enabled:
             raise PermissionError("Demo reset is disabled in production")
         with self.lock:
-            for table in [
-                "audit_logs",
-                "shift_handovers",
-                "commands",
-                "alerts",
-                "readings",
-                "calibrations",
-                "devices",
-                "ponds",
-                "sessions",
-                "users",
-                "farms",
-            ]:
-                self.conn.execute(f"DELETE FROM {table};")
+            self.conn.execute("DELETE FROM audit_logs;")
+            self.conn.execute("DELETE FROM shift_handovers;")
+            self.conn.execute("DELETE FROM commands;")
+            self.conn.execute("DELETE FROM alerts;")
+            self.conn.execute("DELETE FROM readings;")
+            self.conn.execute("DELETE FROM calibrations;")
+            self.conn.execute("DELETE FROM devices;")
+            self.conn.execute("DELETE FROM ponds;")
+            self.conn.execute("DELETE FROM sessions;")
+            self.conn.execute("DELETE FROM users;")
+            self.conn.execute("DELETE FROM farms;")
             self.conn.commit()
             seed_demo_data(self.conn)
             return {"status": "reset_complete"}

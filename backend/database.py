@@ -409,29 +409,17 @@ def _migration_1_baseline(conn: sqlite3.Connection) -> None:
     migrate_device_api_keys(conn)
 
     # A software command is not independent proof of physical actuation.
-    for table, column in (
-        ("ponds", "aerator_feedback"),
-        ("readings", "aerator_feedback"),
-        ("commands", "feedback_state"),
-    ):
-        conn.execute(
-            f"UPDATE {table} SET {column} = 'UNVERIFIED' "
-            f"WHERE {column} IN ('CONFIRMED_ON', 'CONFIRMED_OFF')"
-        )
+    conn.execute("UPDATE ponds SET aerator_feedback = 'UNVERIFIED' WHERE aerator_feedback IN ('CONFIRMED_ON', 'CONFIRMED_OFF')")
+    conn.execute("UPDATE readings SET aerator_feedback = 'UNVERIFIED' WHERE aerator_feedback IN ('CONFIRMED_ON', 'CONFIRMED_OFF')")
+    conn.execute("UPDATE commands SET feedback_state = 'UNVERIFIED' WHERE feedback_state IN ('CONFIRMED_ON', 'CONFIRMED_OFF')")
     conn.execute("UPDATE commands SET confirmed_at = NULL WHERE feedback_state = 'UNVERIFIED'")
 
 
 def _migration_2_unverified_actuator_feedback(conn: sqlite3.Connection) -> None:
     """Remove legacy claims of physical confirmation without independent feedback."""
-    for table, column in (
-        ("ponds", "aerator_feedback"),
-        ("readings", "aerator_feedback"),
-        ("commands", "feedback_state"),
-    ):
-        conn.execute(
-            f"UPDATE {table} SET {column} = 'UNVERIFIED' "
-            f"WHERE {column} IN ('CONFIRMED_ON', 'CONFIRMED_OFF')"
-        )
+    conn.execute("UPDATE ponds SET aerator_feedback = 'UNVERIFIED' WHERE aerator_feedback IN ('CONFIRMED_ON', 'CONFIRMED_OFF')")
+    conn.execute("UPDATE readings SET aerator_feedback = 'UNVERIFIED' WHERE aerator_feedback IN ('CONFIRMED_ON', 'CONFIRMED_OFF')")
+    conn.execute("UPDATE commands SET feedback_state = 'UNVERIFIED' WHERE feedback_state IN ('CONFIRMED_ON', 'CONFIRMED_OFF')")
     conn.execute("UPDATE commands SET confirmed_at = NULL WHERE feedback_state = 'UNVERIFIED'")
 
 

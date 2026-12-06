@@ -50,6 +50,11 @@ jobs:
           python-version: "3.11"
       - name: Install application and test dependencies
         run: python -m pip install -r requirements-dev.txt
+      - name: Audit pinned Python dependencies for known vulnerabilities
+        run: |
+          python -m pip install pip-audit bandit
+          pip-audit -r requirements-dev.txt
+          bandit -r backend tools -ll -ii
       - name: Install Chromium for browser-level simulator tests
         run: python -m playwright install --with-deps chromium
       - name: Install PostgreSQL client tools for backup/restore integration tests

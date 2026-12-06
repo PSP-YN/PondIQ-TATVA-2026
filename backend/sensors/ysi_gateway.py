@@ -191,8 +191,10 @@ def post_observation(api_url: str, device_key: str, payload: dict[str, Any], *, 
         },
         method="POST",
     )
+    # nosec B310
+    # The URL scheme is restricted to HTTPS or loopback above.
     try:
-        with urlopen(request, timeout=timeout) as response:
+        with urlopen(request, timeout=timeout) as response:  # nosec B310
             result = json.loads(response.read().decode("utf-8"))
             if response.status < 200 or response.status >= 300:
                 raise RuntimeError(f"PondIQ API rejected observation: HTTP {response.status}: {result}")

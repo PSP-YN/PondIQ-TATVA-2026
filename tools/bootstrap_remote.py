@@ -64,8 +64,10 @@ def main() -> int:
         },
         method="POST",
     )
+    # nosec B310
+    # --api-url is rejected unless it uses HTTPS above.
     try:
-        with urlopen(request, timeout=120) as response:
+        with urlopen(request, timeout=120) as response:  # nosec B310
             result = json.loads(response.read().decode("utf-8"))
     except HTTPError as exc:
         try:
