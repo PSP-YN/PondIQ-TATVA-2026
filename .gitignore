@@ -1,0 +1,27 @@
+__pycache__/
+*.pyc
+*.pyo
+*.db
+*.sqlite
+*.sqlite3
+.venv/
+.env
+.env.*
+node_modules/
+.DS_Store
+.pio/
+build/
+.pytest_cache/
+# Generated submission deliverables stay local, outside the public repository.
+/STARTUP_PACK/
+/submission/
+/docs/downloads/
+/tools/build_deck.py
+/tools/build_startup_documents.py
+/tools/build_investor_onepager.py
+
+# Local and production database backups must never be committed.
+backups/
+
+backend/*.db-shm
+backend/*.db-wal

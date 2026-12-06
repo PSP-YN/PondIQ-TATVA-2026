@@ -1,0 +1,95 @@
+# PondIQ — Dissolved-Oxygen Monitoring & Pond Response Platform
+
+> **Know the pond. Understand the risk. Trace the response.**
+
+PondIQ is building a vendor-neutral monitoring and operations layer for freshwater hatcheries. The first product focuses on trustworthy dissolved-oxygen (DO) observations and accountable pond-response workflows: Observe → Validate → Prioritise → Acknowledge → Respond → Verify → Handover. The current release remains an engineering prototype; the commercial MVP is read-only.
+
+1. **Layer 1 — Water-Quality Sensing**: Multi-pond telemetry for Dissolved Oxygen (`mg/L`), Temperature (`°C`), pH, and TDS/EC (`ppm` / `µS/cm`), with synthetic diurnal patterns in the interactive simulator.
+2. **Layer 2 — Edge Controller**: ESP32 proof-of-concept firmware (`src/main.cpp`) with two explicit pin maps: the physical ESP32 Dev Module profile and an ESP32-S3 simulation profile. The Wokwi circuit (`diagram.json`) runs the compiled `esp32s3_emu` firmware with GPIO 4 DO potentiometer, GPIO 18 aerator LED, GPIO 17 fault button, and GPIO 16 mode button.
+3. **Layer 3 — Control & Safety Logic**: Deterministic hysteresis controller (`ON < 4.0 mg/L`, `Hold 4.0–5.2 mg/L`, `OFF > 5.2 mg/L`), distinct UI risk bands (`Critical < 3.0`, `Warning 3.0–4.49`, `Normal >= 4.5`, `Fault`), and sensor-fault safety interlock (inhibits auto-OFF and holds previous aerator state).
+4. **Layer 4 — Backend & Persistence**: Python HTTP+JSON development server (`backend/server.py`) plus FastAPI/Uvicorn production ASGI entry point (`backend/asgi.py`). Local development uses SQLite; the hosted API uses Neon PostgreSQL and Upstash Redis-backed login throttling. Persistence covers farms, ponds, seed batches, devices, calibrations, readings, alerts, acknowledgements, commands, shift handovers, energy/runtime tracking, and an operational audit trail with role-based access control.
+5. **Layer 5 — Operator Application & Simulator**:
+   - **Landing Page** (`docs/index.html` / `/`)
+   - **Interactive Multi-Pond Simulator** (`docs/simulator/index.html` / `/simulator/`)
+   - **Role-Based Operations App** (`docs/app/index.html` / `/app/`) supporting all 6 hatchery roles: Farm Owner, Hatchery Manager, Pond Operator, Technician, System Administrator, and Equipment Integrator.
+
+## Product scope — PondIQ 1.0
+
+The first commercial product is deliberately narrow: DO-first monitoring, measurement quality/freshness, calibration history, incident acknowledgement, response records, recovery verification, and shift handover. Existing vendor-authorised sensors and gateways are preferred over proprietary hardware lock-in.
+
+The software MVP and repeatable demo do not require physical hardware. Browser and Wokwi simulations use synthetic readings and simulated outputs; they are not real DO probes, aerator feedback, or field validation. Real sensor integration is a separate bench-validated step before a supervised field pilot. Do not wire this prototype to live aerators or mains equipment. Production actuation is disabled by default with `PONDIQ_ENABLE_ACTUATION=false`; enabling this flag is not a safety approval.
+
+See [PondIQ 1.0 product definition](docs/product/pond-oxygen-response-mvp.md) and [release gates/evidence register](docs/product/release-gates.md).
+
+## Quick Start
+
+### 1. Run the local development demo
+```bash
+python -m backend.server --port 8080
+```
+Then open:
+- Landing Page: `http://127.0.0.1:8080/`
+- Interactive Simulator: `http://127.0.0.1:8080/simulator/`
+- Operations App: `http://127.0.0.1:8080/app/`
+
+### 2. Run Automated Tests
+```bash
+python -m unittest discover -s tests -v
+```
+
+### 3. Demo Role Credentials
+All demo accounts use password `pondiq123` (role shortcuts only prefill the username; sign-in remains explicit):
+- `operator` (Pond Operator)
+- `manager` (Hatchery Manager)
+- `owner` (Farm Owner)
+- `technician` (Technician)
+- `admin` (System Administrator)
+- `integrator` (Equipment Integrator)
+
+> **Demo-only security warning:** Seeded accounts share a demonstration password that is visible in the public source. The operations UI now requires explicit sign-in and no longer embeds that password. Use these credentials only with a local demo instance; do not expose this backend to the internet. Session tokens expire after 12 hours, and user-directory access plus demo reset are restricted to administrators. Device API keys are now stored as one-way hashes, and newly issued keys are shown once at registration. This does not by itself make the backend production hardened.
+
+> **Important Safety Notice:** Demonstration thresholds (`4.0–5.2 mg/L`) and fault-hold behaviors are illustrative and must be validated with site-specific engineering review and physical safeguards before controlling live hatchery equipment. The browser simulator uses synthetic readings; the ESP32 proof-of-concept uses a potentiometer and LED, not a real DO probe or aerator.
+
+## Hosted evaluation deployment
+
+- Frontend: https://pondiq.vercel.app
+- API: https://pondiq-api-gg5w.onrender.com
+- Hosted persistence: Neon PostgreSQL; shared login throttling: Upstash Redis
+- API readiness was verified with HTTP 200 on 6 December 2026. The initial hosted farm and administrator have been provisioned. Hosted Redis-backed login throttling was verified with HTTP 401 and HTTP 429 responses, and the actual administrator login, `/api/auth/me` identity match, and logout each succeeded (HTTP 200). Broader authenticated farm workflows remain to be tested.
+- Render Free may sleep after inactivity and the free Neon database has a limited lifetime. This is an evaluation deployment, not a high-availability or production SLA. See [the no-card hosting runbook](docs/deployment/no-card-hosting.md).
+
+## Authentication and demo roles
+
+The operations app and simulator backend streaming require explicit username/password sign-in. Role shortcuts only prefill the username field; they do not sign in automatically. The simulator remains usable without signing in, but it cannot stream telemetry until an authorised session is established. Seeded demo usernames are `owner`, `manager`, `operator`, `technician`, `admin`, and `integrator`. The shared demo password is intentionally treated as public sample data and must never be reused outside a local demonstration. Sign out revokes the current session; sessions expire after 12 hours. Only administrators can access the user directory or reset seeded demo data.
+
+## No-hardware demo guide
+
+Follow the [software-only MVP demo runbook](docs/demo/no-hardware-mvp-runbook.md) for the repeatable low-oxygen, threshold-boundary, sensor-fault, recovery, alert, and audit walkthrough plus its acceptance checklist. See the [browser E2E test guide](docs/testing/browser-e2e.md) for automated Chromium coverage. The Wokwi circuit is optional and virtual only. To run it in the actual electronics simulator, follow [the Wokwi Hardware Simulation guide](docs/hardware/README.md).
+
+## Product and engineering readiness
+
+The current hosted deployment is an evaluation environment, not a commercial production service. Field accuracy, sensor integration, electrical safety, customer demand, and measured business outcomes are not established. The release-gates register identifies evidence required before each maturity step.
+
+
+See [Production Readiness, Safety Boundaries & Field Validation](docs/production-readiness.md) for the implemented-vs-simulated feature boundary, security blockers, delivery phases, and pilot exit criteria. The [self-hosted single-node runbook](docs/deployment/self-hosted-single-node.md) uses FastAPI/Uvicorn behind Caddy and is a controlled-evaluation deployment scaffold, not a declaration of commercial production readiness. The [no-card hosting plan](docs/deployment/no-card-hosting.md) documents a Render + Neon + Upstash evaluation deployment and its PostgreSQL migration gate. The [Oracle Cloud guide](docs/deployment/hosted-api-oracle-cloud.md) remains an optional alternative. Database versioning status and upgrade rules are in the [database migration policy](docs/engineering/database-migrations.md).
+
+
+## TATVA – National Hackathon 2026
+
+PondIQ is submitted as an open-problem solution for explainable pond oxygen-risk monitoring and accountable response workflows. The TATVA-specific improvement adds a versioned JSON incident-evidence export to the simulator, including synthetic-data provenance, validation flags, controller decision trace, recent samples and optional SHA-256 integrity metadata.
+
+See [TATVA submission brief, architecture, demo path and pre-existing-work disclosure](docs/hackathons/TATVA-2026.md).
+
+## Documentation and startup plan
+
+The structured documentation hub is at [PondIQ Handbook](docs/handbook/index.md). It includes the [startup and commercialisation plan](docs/business/startup-and-commercialisation-plan.md), [judge and investor evidence brief](docs/investors/product-and-evidence-brief.md), [technology roadmap](docs/engineering/technology-roadmap.md), [product requirements](docs/product/product-requirements.md), [developer/deployment guide](docs/guides/developer-and-deployment.md), [API reference](docs/engineering/api-reference.md), [data dictionary](docs/engineering/data-dictionary.md), and [supervised pilot protocol](docs/business/pilot-protocol.md).
+
+**Current stage:** engineering prototype / pre-pilot. There are no verified field outcomes, paying customers, measured savings, or production-ready autonomous aeration claims. Read the release-gates and production-readiness documents before presenting or deploying the project.
+
+
+- External Wokwi electronics simulation: `diagram.json`, `wokwi.toml`, and [Wokwi setup guide](docs/hardware/README.md). The optional Espressif esp-emu bridge remains documented in [hardware/esp-emulator](hardware/esp-emulator/README.md).
+
+
+## Physical hardware concept
+
+The future enclosure, pond installation concept, Tinkercad 3D workflow, and optional Arduino logic demonstration are documented in [Tinkercad physical design and hardware reference](docs/hardware/tinkercad-and-physical-design.md). This is a design target, not a built or field-validated system.
