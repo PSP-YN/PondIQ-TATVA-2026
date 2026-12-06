@@ -194,7 +194,7 @@ def stamp(sec):
     return f'{h:02d}:{m:02d}:{s:02d},{ms:03d}'
 subs=[]
 for i,item in enumerate(audio_meta,1):
-    lines=textwrap.wrap(item['text'],width=54)
+    lines=textwrap.wrap(item['text'],width=86)
     subs.append(f'{i}\n{stamp(item["start"])} --> {stamp(item["end"])}\n'+'\n'.join(lines))
 srt_path.write_text('\n\n'.join(subs)+'\n')
 

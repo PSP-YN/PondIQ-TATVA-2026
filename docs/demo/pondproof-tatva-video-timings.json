@@ -1,148 +1,148 @@
 {
   "video": "PondProof_TATVA_Narrated_Demo.mp4",
-  "trim_start_seconds": 2.5794977839977946,
+  "trim_start_seconds": 1.9513951410044683,
   "scenes": [
     {
       "index": 1,
       "title": "Introduction",
-      "start": 1.2633289079967653,
-      "end": 12.146019644002081,
-      "duration": 10.793469387755103
+      "start": 1.2581355849979445,
+      "end": 12.0448640839968,
+      "duration": 10.723809523809523
     },
     {
       "index": 2,
       "title": "Fleet overview",
-      "start": 12.854355732997647,
-      "end": 22.785826113999065,
-      "duration": 9.86077097505669
+      "start": 12.75062591599999,
+      "end": 22.701708543994755,
+      "duration": 9.872380952380952
     },
     {
       "index": 3,
       "title": "Selected pond",
-      "start": 23.493562069998006,
-      "end": 33.98235741700046,
-      "duration": 10.487709750566893
+      "start": 23.410180540995498,
+      "end": 33.77182344699395,
+      "duration": 10.36
     },
     {
       "index": 4,
       "title": "Low oxygen",
-      "start": 34.72461976199702,
-      "end": 48.37395568899956,
-      "duration": 13.5837641723356
+      "start": 34.53132060099597,
+      "end": 48.22460646999389,
+      "duration": 13.61859410430839
     },
     {
       "index": 5,
       "title": "Hysteresis",
-      "start": 49.12230211499991,
-      "end": 60.42686133099778,
-      "duration": 11.304308390022676
+      "start": 48.973063286997785,
+      "end": 60.37146127899905,
+      "duration": 11.39718820861678
     },
     {
       "index": 6,
       "title": "Sensor fault",
-      "start": 61.18205335299717,
-      "end": 72.26539739099826,
-      "duration": 11.002448979591836
+      "start": 61.12319768299494,
+      "end": 72.09323281499383,
+      "duration": 10.89795918367347
     },
     {
       "index": 7,
       "title": "Stale telemetry and aerator failure",
-      "start": 77.76390497000102,
-      "end": 90.38104950299748,
-      "duration": 12.616235827664399
+      "start": 77.60748259899992,
+      "end": 90.14289460999862,
+      "duration": 12.534965986394559
     },
     {
       "index": 8,
       "title": "Recovery",
-      "start": 94.4049137990005,
-      "end": 104.18581799099775,
-      "duration": 9.779501133786848
+      "start": 94.15300873799424,
+      "end": 103.80618018799578,
+      "duration": 9.651791383219955
     },
     {
       "index": 9,
       "title": "Evidence export",
-      "start": 105.76943509699777,
-      "end": 120.38419914499536,
-      "duration": 14.543492063492064
+      "start": 105.36499280099815,
+      "end": 119.85134143199684,
+      "duration": 14.41578231292517
     },
     {
       "index": 10,
       "title": "Closing",
-      "start": 121.09409985900129,
-      "end": 132.2911912970012,
-      "duration": 11.19591836734694
+      "start": 120.55871877199388,
+      "end": 131.65116085899353,
+      "duration": 11.09142857142857
     }
   ],
   "audio_segments": [
     {
-      "start": 1.2633289079967653,
-      "end": 12.056798295751868,
+      "start": 1.2581355849979445,
+      "end": 11.981945108807468,
       "text": "PondProof makes aquaculture oxygen-risk events observable, explainable, and reviewable. This is a software simulation. No physical probe or aerator is connected.",
       "file": "/home/psp/projects/PondIQ-TATVA-2026/docs/demo/narration_work/01_intro.wav"
     },
     {
-      "start": 12.854355732997647,
-      "end": 22.715126708054335,
+      "start": 12.75062591599999,
+      "end": 22.62300686838094,
       "text": "Five fictional ponds appear in one fleet view. Each card shows dissolved oxygen, risk status, and a simulated command, helping operators prioritize attention.",
       "file": "/home/psp/projects/PondIQ-TATVA-2026/docs/demo/narration_work/02_fleet.wav"
     },
     {
-      "start": 23.493562069998006,
-      "end": 33.9812718205649,
+      "start": 23.410180540995498,
+      "end": 33.7701805409955,
       "text": "Select pond P zero one. The oxygen trend, threshold band, water-quality context, controller trace, and ESP thirty-two digital twin connect input to decision.",
       "file": "/home/psp/projects/PondIQ-TATVA-2026/docs/demo/narration_work/03_selected_pond.wav"
     },
     {
-      "start": 34.72461976199702,
-      "end": 48.30838393433262,
+      "start": 34.53132060099597,
+      "end": 48.149914705304354,
       "text": "Trigger low oxygen. The synthetic reading falls to three point two milligrams per litre. Below the illustrative four point zero threshold, the controller requests aeration ON. This is a simulated command, not motor feedback.",
       "file": "/home/psp/projects/PondIQ-TATVA-2026/docs/demo/narration_work/04_low_oxygen.wav"
     },
     {
-      "start": 49.12230211499991,
-      "end": 60.42661050502259,
+      "start": 48.973063286997785,
+      "end": 60.37025149561457,
       "text": "At the four point zero boundary, hysteresis holds the previous command. The OFF rule applies only after recovery above five point two. This avoids rapid switching around a threshold.",
       "file": "/home/psp/projects/PondIQ-TATVA-2026/docs/demo/narration_work/05_hysteresis.wav"
     },
     {
-      "start": 61.18205335299717,
-      "end": 72.184502332589,
+      "start": 61.12319768299494,
+      "end": 72.0211568666684,
       "text": "Inject a sensor fault. The reading becomes invalid, the fault is visible, and the previous simulated command is held. Invalid data is never treated as a trustworthy measurement.",
       "file": "/home/psp/projects/PondIQ-TATVA-2026/docs/demo/narration_work/06_sensor_fault.wav"
     },
     {
-      "start": 72.51539739099826,
-      "end": 77.67022732297104,
+      "start": 72.34323281499383,
+      "end": 77.37035299639972,
       "text": "Next, we test data freshness and distinguish a controller request from equipment response.",
       "file": "/home/psp/projects/PondIQ-TATVA-2026/docs/demo/narration_work/transition_01.wav"
     },
     {
-      "start": 77.76390497000102,
-      "end": 90.38014079766542,
+      "start": 77.60748259899992,
+      "end": 90.14244858539448,
       "text": "A plausible reading can still be stale. Samples older than one hundred and eighty seconds fail freshness validation. Aerator failure also separates an ON command from equipment availability and oxygen transfer.",
       "file": "/home/psp/projects/PondIQ-TATVA-2026/docs/demo/narration_work/07_stale_and_aerator.wav"
     },
     {
-      "start": 90.61104950299749,
-      "end": 93.67608351660293,
+      "start": 90.37289460999862,
+      "end": 93.51919846487391,
       "text": "Now verify recovery and preserve the incident record.",
       "file": "/home/psp/projects/PondIQ-TATVA-2026/docs/demo/narration_work/transition_02.wav"
     },
     {
-      "start": 94.4049137990005,
-      "end": 104.18441493278735,
+      "start": 94.15300873799424,
+      "end": 103.8048001212142,
       "text": "Clear injected faults and restore synthetic sensing. At six point zero milligrams per litre, the high-oxygen recovery preset evaluates the configured OFF command.",
       "file": "/home/psp/projects/PondIQ-TATVA-2026/docs/demo/narration_work/08_recovery.wav"
     },
     {
-      "start": 105.76943509699777,
-      "end": 120.31292716048983,
+      "start": 105.36499280099815,
+      "end": 119.78077511392333,
       "text": "Export the incident evidence. The JSON includes provenance, thresholds, validation flags, decision reasoning, samples, event trace, and an unsigned SHA two hundred and fifty-six checksum. It is not a digital signature.",
       "file": "/home/psp/projects/PondIQ-TATVA-2026/docs/demo/narration_work/09_evidence.wav"
     },
     {
-      "start": 121.09409985900129,
-      "end": 132.29001822634822,
+      "start": 120.55871877199388,
+      "end": 131.65014734342245,
       "text": "This prototype demonstrates software workflows, not field performance. Sensor calibration, equipment feedback, biological outcomes, and supervised hatchery trials remain to be validated.",
       "file": "/home/psp/projects/PondIQ-TATVA-2026/docs/demo/narration_work/10_close.wav"
     }
