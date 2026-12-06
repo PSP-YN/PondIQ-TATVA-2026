@@ -15,7 +15,7 @@ ROOT = Path(__file__).resolve().parents[1]
 class TestVercelSecurityHeaders(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        config = json.loads((ROOT / "vercel.json").read_text(encoding="utf-8"))
+        config = json.loads((ROOT / "docs" / "vercel.json").read_text(encoding="utf-8"))
         cls.headers = {item["key"].lower(): item["value"] for item in config["headers"][0]["headers"]}
         cls.csp = cls.headers["content-security-policy"]
         cls.directives = {}
@@ -23,6 +23,11 @@ class TestVercelSecurityHeaders(unittest.TestCase):
             parts = directive.strip().split()
             if parts:
                 cls.directives[parts[0]] = set(parts[1:])
+
+    def test_repository_and_deployed_root_vercel_configs_stay_in_sync(self):
+        root_config = json.loads((ROOT / "vercel.json").read_text(encoding="utf-8"))
+        docs_config = json.loads((ROOT / "docs" / "vercel.json").read_text(encoding="utf-8"))
+        self.assertEqual(root_config, docs_config)
 
     def test_static_host_sets_baseline_browser_security_headers(self):
         self.assertEqual(self.headers["x-content-type-options"], "nosniff")
