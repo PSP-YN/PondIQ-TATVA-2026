@@ -200,7 +200,7 @@ srt_path.write_text('\n\n'.join(subs)+'\n')
 
 # Shared caption preset for narrated project videos: compact, bottom-aligned, and unobtrusive.
 # Captions appear only for spoken segments; silent simulation footage remains unobstructed.
-CAPTION_STYLE = 'FontName=Noto Sans,FontSize=8,PrimaryColour=&H00FFFFFF,BorderStyle=3,BackColour=&H99051018,Outline=0,Shadow=0,MarginL=60,MarginR=60,MarginV=8,Alignment=2'
+CAPTION_STYLE = 'FontName=Noto Sans,FontSize=12,PrimaryColour=&H00FFFFFF,BorderStyle=3,BackColour=&H000D1820,Outline=1,OutlineColour=&H000D1820,Shadow=0,MarginL=80,MarginR=80,MarginV=28,Alignment=2'
 
 # Trim the browser's initial navigation frames, then burn in readable captions.
 sub_arg=str(srt_path).replace(':','\\:').replace("'","\\'")
