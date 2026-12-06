@@ -52,7 +52,7 @@ All demo accounts use password `pondiq123` (role shortcuts only prefill the user
 
 ## Hosted evaluation deployment
 
-- Frontend: https://pondiq.vercel.app
+- Frontend: https://pondiq-tatva-2026.vercel.app
 - PondProof TATVA demo: https://pondproof-tatva-2026.vercel.app (legacy PondIQ alias retained)
 - TATVA public source (PondIQ codebase): https://github.com/PSP-YN/PondIQ-TATVA-2026
 - TATVA competitive research: [competitor comparison, Mysuru context and feasibility boundaries](docs/hackathons/COMPETITIVE-RESEARCH.md)

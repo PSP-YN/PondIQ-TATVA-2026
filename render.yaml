@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: pondiq-api
+    name: pondiq-api-gg5w
     runtime: docker
     plan: free
     region: singapore
@@ -12,7 +12,7 @@ services:
       - key: PONDIQ_ENV
         value: production
       - key: PONDIQ_ALLOWED_ORIGINS
-        value: https://pondiq.vercel.app
+        value: https://pondiq-tatva-2026.vercel.app,https://pondproof-tatva-2026.vercel.app
       - key: PONDIQ_TRUST_RENDER_CLIENT_IP
         value: "true"
       - key: DATABASE_URL
@@ -22,7 +22,7 @@ services:
       - key: PONDIQ_BOOTSTRAP_TOKEN
         sync: false
       - key: PONDIQ_PUBLIC_APP_URL
-        value: https://pondiq.vercel.app
+        value: https://pondiq-tatva-2026.vercel.app
       - key: PONDIQ_MFA_ENCRYPTION_KEY
         sync: false
       - key: PONDIQ_SMTP_HOST

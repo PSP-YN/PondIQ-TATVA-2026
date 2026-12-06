@@ -23,7 +23,7 @@ Never rotate this key without a planned re-encryption migration and a verified b
 
 Configure these Render environment variables:
 
-- `PONDIQ_PUBLIC_APP_URL=https://pondiq.vercel.app`
+- `PONDIQ_PUBLIC_APP_URL=https://pondiq-tatva-2026.vercel.app`
 - `PONDIQ_SMTP_HOST`, `PONDIQ_SMTP_PORT=587`, `PONDIQ_SMTP_USERNAME`, `PONDIQ_SMTP_PASSWORD`, `PONDIQ_SMTP_FROM`
 
 Delivery uses SMTP STARTTLS with certificate verification. Plaintext SMTP is not supported. The production operations UI now provisions members through single-use 24-hour email invitations; the recipient chooses their own password. The old direct temporary-password provisioning endpoint is disabled in production. Existing accounts can add/change their email after current-password reauthentication; the new address is verified by a 60-minute link. Password reset is sent only to verified addresses, expires after 30 minutes, returns a non-enumerating response, and revokes every existing session after successful reset.
