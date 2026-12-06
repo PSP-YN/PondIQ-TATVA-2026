@@ -16,3 +16,7 @@ Five-pond fleet; P-01 detail and oxygen trend; low DO at 3.20 mg/L; hysteresis h
 ## Evidence boundary
 
 All pond fixtures, readings and equipment states are synthetic. Commands are not physical equipment feedback. The checksum is unsigned and is not a digital signature or proof of origin. No physical probe, relay, motor or aerator is connected. This demo does not establish calibration, field efficacy, energy savings or production readiness.
+
+## Caption styling
+
+Narrated videos use a compact 16-point caption preset, centered at the bottom with a subtle translucent dark backing. Captions are timed to spoken segments only; silent simulator footage is left unobstructed. This preset is the default for future narrated renders built with `build_narrated_demo.py`.

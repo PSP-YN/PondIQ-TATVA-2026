@@ -198,17 +198,21 @@ for i,item in enumerate(audio_meta,1):
     subs.append(f'{i}\n{stamp(item["start"])} --> {stamp(item["end"])}\n'+'\n'.join(lines))
 srt_path.write_text('\n\n'.join(subs)+'\n')
 
+# Shared caption preset for narrated project videos: compact, bottom-aligned, and unobtrusive.
+# Captions appear only for spoken segments; silent simulation footage remains unobstructed.
+CAPTION_STYLE = 'FontName=Noto Sans,FontSize=16,PrimaryColour=&H00FFFFFF,BorderStyle=3,BackColour=&H99051018,Outline=0,Shadow=0,MarginL=90,MarginR=90,MarginV=28,Alignment=2'
+
 # Trim the browser's initial navigation frames, then burn in readable captions.
 sub_arg=str(srt_path).replace(':','\\:').replace("'","\\'")
 cmd=[
  'ffmpeg','-y','-ss',f'{trim_start:.3f}','-i',str(raw_webm),'-i',str(aligned_wav),
  '-map','0:v:0','-map','1:a:0','-vf',
- f"scale=1920:1080:flags=lanczos,subtitles='{sub_arg}':force_style='FontName=Noto Sans,FontSize=24,PrimaryColour=&H00FFFFFF,OutlineColour=&H00102028,BorderStyle=1,Outline=2,Shadow=1,MarginV=42,Alignment=2'",
+ f"scale=1920:1080:flags=lanczos,subtitles='{sub_arg}':force_style='{CAPTION_STYLE}'",
  '-af','volume=-2dB','-c:v','libx264','-preset','medium','-crf','19','-pix_fmt','yuv420p','-r','30',
  '-c:a','aac','-b:a','192k','-shortest','-movflags','+faststart',str(video_path)
 ]
 subprocess.run(cmd,check=True)
-(OUT/'pondproof-tatva-video-timings.json').write_text(json.dumps({'video':'PondProof_TATVA_Narrated_Demo.mp4','trim_start_seconds':trim_start,'scenes':scene_offsets,'audio_segments':audio_meta},indent=2))
+(OUT/'pondproof-tatva-video-timings.json').write_text(json.dumps({'video':'PondProof_TATVA_Narrated_Demo.mp4','trim_start_seconds':trim_start,'scenes':scene_offsets,'audio_segments':audio_meta},indent=2,default=str))
 print('RAW',raw_webm)
 print('VIDEO',video_path,video_path.stat().st_size)
 print('AUDIO',aligned_wav,aligned_wav.stat().st_size)
