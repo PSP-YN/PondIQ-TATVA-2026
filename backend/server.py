@@ -424,6 +424,388 @@ class PondIQApp:
             }
             return {"token": token, "user": user}
 
+    def _audit_account_event(self, user_id: str, event_type: str, summary: str, details: Optional[dict[str, Any]] = None) -> None:
+        account = self.conn.execute("SELECT username FROM users WHERE id = ?", (user_id,)).fetchone()
+        if not account:
+            return
+        memberships = self.conn.execute(
+            "SELECT farm_id, role FROM farm_memberships WHERE user_id = ?", (user_id,)
+        ).fetchall()
+        for membership in memberships:
+            append_audit(
+                self.conn, event_type, account["username"], membership["role"], summary,
+                farm_id=membership["farm_id"], details=details or {},
+            )
+
+    def create_invitation(self, farm_id: str, username: str, email: str, display_name: str, role: str) -> tuple[int, dict[str, Any]]:
+        username = username.strip().lower()
+        email = email.strip().lower()
+        display_name = display_name.strip()
+        if len(username) < 3 or len(username) > 80 or not username.replace("_", "").replace("-", "").isalnum():
+            return 400, {"error": "Username must be 3–80 characters using letters, numbers, hyphens, or underscores"}
+        if len(email) > 254 or "@" not in email or email.startswith("@") or email.endswith("@"):
+            return 400, {"error": "A valid email address is required"}
+        if len(display_name) < 2 or len(display_name) > 120 or role not in ROLE_PERMISSIONS:
+            return 400, {"error": "Invalid display name or role"}
+        token = secrets.token_urlsafe(32)
+        digest = hashlib.sha256(token.encode("utf-8")).hexdigest()
+        with self.lock:
+            if not self.conn.execute("SELECT 1 FROM farms WHERE id = ?", (farm_id,)).fetchone():
+                return 404, {"error": "Farm not found"}
+            if self.conn.execute("SELECT 1 FROM users WHERE username = ? OR email = ?", (username, email)).fetchone():
+                return 409, {"error": "Username or email is already registered"}
+            if self.conn.execute("SELECT 1 FROM invitation_tokens WHERE (username = ? OR email = ?) AND used_at IS NULL AND expires_at > ?", (username, email, utc_now_iso())).fetchone():
+                return 409, {"error": "An active invitation already exists for this username or email"}
+            self.conn.execute(
+                "INSERT INTO invitation_tokens (token_hash, farm_id, username, email, display_name, role, created_at, expires_at, used_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL)",
+                (digest, farm_id, username, email, display_name, role, utc_now_iso(), utc_now_iso(1440)),
+            )
+            self.conn.commit()
+        return 201, {"token": token, "email": email, "username": username, "expires_in_hours": 24}
+
+    def discard_invitation(self, token: str) -> None:
+        digest = hashlib.sha256(token.encode("utf-8")).hexdigest()
+        with self.lock:
+            self.conn.execute("DELETE FROM invitation_tokens WHERE token_hash = ? AND used_at IS NULL", (digest,))
+            self.conn.commit()
+
+    def accept_invitation(self, token: str, password: str) -> tuple[int, dict[str, Any]]:
+        if len(password) < 12 or len(password) > 200:
+            return 400, {"error": "Password must be 12–200 characters"}
+        digest = hashlib.sha256(str(token).encode("utf-8")).hexdigest()
+        with self.lock:
+            self.conn.execute("BEGIN")
+            try:
+                invite = self.conn.execute(
+                    "SELECT * FROM invitation_tokens WHERE token_hash = ? AND used_at IS NULL AND expires_at > ?",
+                    (digest, utc_now_iso()),
+                ).fetchone()
+                if not invite:
+                    self.conn.rollback()
+                    return 400, {"error": "Invitation is invalid, expired or already used"}
+                if self.conn.execute("SELECT 1 FROM users WHERE username = ? OR email = ?", (invite["username"], invite["email"])).fetchone():
+                    self.conn.rollback()
+                    return 409, {"error": "Username or email is already registered"}
+                user_id = "usr-" + secrets.token_hex(12)
+                now = utc_now_iso()
+                self.conn.execute(
+                    "INSERT INTO users (id, username, display_name, role, password_hash, active, created_at, email, email_verified_at) VALUES (?, ?, ?, ?, ?, 1, ?, ?, ?)",
+                    (user_id, invite["username"], invite["display_name"], invite["role"], hash_password(password), now, invite["email"], now),
+                )
+                self.conn.execute(
+                    "INSERT INTO farm_memberships (user_id, farm_id, role, created_at) VALUES (?, ?, ?, ?)",
+                    (user_id, invite["farm_id"], invite["role"], now),
+                )
+                updated = self.conn.execute(
+                    "UPDATE invitation_tokens SET used_at = ? WHERE token_hash = ? AND used_at IS NULL", (now, digest)
+                )
+                if updated.rowcount != 1:
+                    raise RuntimeError("Invitation was consumed concurrently")
+                append_audit(
+                    self.conn, "ACCOUNT_INVITATION_ACCEPTED", invite["username"], invite["role"],
+                    f"Verified email invitation accepted for {invite['username']}",
+                    farm_id=invite["farm_id"], details={"user_id": user_id, "email": invite["email"]},
+                )
+                self.conn.commit()
+                return 201, {"ok": True, "username": invite["username"], "email_verified": True}
+            except Exception:
+                self.conn.rollback()
+                raise
+
+    def request_email_verification(self, user_id: str, email: str, current_password: str) -> Optional[str]:
+        normalized = email.strip().lower()
+        if len(normalized) > 254 or "@" not in normalized or normalized.startswith("@") or normalized.endswith("@"):
+            raise ValueError("A valid email address is required")
+        token = secrets.token_urlsafe(32)
+        digest = hashlib.sha256(token.encode("utf-8")).hexdigest()
+        with self.lock:
+            user = self.conn.execute("SELECT password_hash FROM users WHERE id = ? AND active = 1", (user_id,)).fetchone()
+            if not user or not verify_password(current_password, user["password_hash"]):
+                raise PermissionError("Current password is incorrect")
+            existing = self.conn.execute("SELECT 1 FROM users WHERE email = ? AND id != ?", (normalized, user_id)).fetchone()
+            if existing:
+                raise ValueError("Email address is already registered")
+            self.conn.execute("DELETE FROM email_verification_tokens WHERE user_id = ? AND used_at IS NULL", (user_id,))
+            self.conn.execute(
+                "INSERT INTO email_verification_tokens (token_hash, user_id, email, created_at, expires_at, used_at) VALUES (?, ?, ?, ?, ?, NULL)",
+                (digest, user_id, normalized, utc_now_iso(), utc_now_iso(60)),
+            )
+            self.conn.commit()
+        return token
+
+    def discard_email_verification(self, token: str) -> None:
+        digest = hashlib.sha256(token.encode("utf-8")).hexdigest()
+        with self.lock:
+            self.conn.execute("DELETE FROM email_verification_tokens WHERE token_hash = ? AND used_at IS NULL", (digest,))
+            self.conn.commit()
+
+    def verify_email_change(self, token: str) -> tuple[int, dict[str, Any]]:
+        digest = hashlib.sha256(str(token).encode("utf-8")).hexdigest()
+        with self.lock:
+            self.conn.execute("BEGIN")
+            try:
+                row = self.conn.execute(
+                    "SELECT user_id, email FROM email_verification_tokens WHERE token_hash = ? AND used_at IS NULL AND expires_at > ?",
+                    (digest, utc_now_iso()),
+                ).fetchone()
+                if not row:
+                    self.conn.rollback()
+                    return 400, {"error": "Email verification link is invalid, expired or already used"}
+                if self.conn.execute("SELECT 1 FROM users WHERE email = ? AND id != ?", (row["email"], row["user_id"])).fetchone():
+                    self.conn.rollback()
+                    return 409, {"error": "Email address is already registered"}
+                now = utc_now_iso()
+                consumed = self.conn.execute(
+                    "UPDATE email_verification_tokens SET used_at = ? WHERE token_hash = ? AND used_at IS NULL AND expires_at > ?",
+                    (now, digest, now),
+                )
+                if consumed.rowcount != 1:
+                    self.conn.rollback()
+                    return 400, {"error": "Email verification link is invalid, expired or already used"}
+                self.conn.execute("UPDATE users SET email = ?, email_verified_at = ? WHERE id = ?", (row["email"], now, row["user_id"]))
+                self._audit_account_event(row["user_id"], "ACCOUNT_EMAIL_VERIFIED", "Account email address verified", {"email_verified": True})
+                self.conn.commit()
+                return 200, {"ok": True, "email_verified": True, "email": row["email"]}
+            except Exception:
+                self.conn.rollback()
+                raise
+
+    def create_password_reset(self, email: str) -> Optional[str]:
+        normalized = email.strip().lower()
+        token = secrets.token_urlsafe(32)
+        digest = hashlib.sha256(token.encode("utf-8")).hexdigest()
+        with self.lock:
+            user = self.conn.execute(
+                "SELECT id FROM users WHERE email = ? AND email_verified_at IS NOT NULL AND active = 1", (normalized,)
+            ).fetchone()
+            if not user:
+                return None
+            self.conn.execute("DELETE FROM password_reset_tokens WHERE user_id = ? AND used_at IS NULL", (user["id"],))
+            self.conn.execute(
+                "INSERT INTO password_reset_tokens (token_hash, user_id, created_at, expires_at, used_at) VALUES (?, ?, ?, ?, NULL)",
+                (digest, user["id"], utc_now_iso(), utc_now_iso(30)),
+            )
+            self.conn.commit()
+        return token
+
+    def discard_password_reset(self, token: str) -> None:
+        digest = hashlib.sha256(token.encode("utf-8")).hexdigest()
+        with self.lock:
+            self.conn.execute("DELETE FROM password_reset_tokens WHERE token_hash = ? AND used_at IS NULL", (digest,))
+            self.conn.commit()
+
+    def accept_password_reset(self, token: str, password: str) -> tuple[int, dict[str, Any]]:
+        if len(password) < 12 or len(password) > 200:
+            return 400, {"error": "Password must be 12–200 characters"}
+        digest = hashlib.sha256(str(token).encode("utf-8")).hexdigest()
+        with self.lock:
+            self.conn.execute("BEGIN")
+            try:
+                reset = self.conn.execute(
+                    "SELECT user_id FROM password_reset_tokens WHERE token_hash = ? AND used_at IS NULL AND expires_at > ?",
+                    (digest, utc_now_iso()),
+                ).fetchone()
+                if not reset:
+                    self.conn.rollback()
+                    return 400, {"error": "Password reset link is invalid, expired or already used"}
+                now = utc_now_iso()
+                consumed = self.conn.execute(
+                    "UPDATE password_reset_tokens SET used_at = ? WHERE token_hash = ? AND used_at IS NULL AND expires_at > ?",
+                    (now, digest, now),
+                )
+                if consumed.rowcount != 1:
+                    self.conn.rollback()
+                    return 400, {"error": "Password reset link is invalid, expired or already used"}
+                self.conn.execute("UPDATE users SET password_hash = ? WHERE id = ?", (hash_password(password), reset["user_id"]))
+                self.conn.execute("DELETE FROM sessions WHERE user_id = ?", (reset["user_id"],))
+                self._audit_account_event(reset["user_id"], "ACCOUNT_PASSWORD_RESET", "Account password reset; active sessions revoked", {"sessions_revoked": True})
+                self.conn.commit()
+                return 200, {"ok": True, "sessions_revoked": True}
+            except Exception:
+                self.conn.rollback()
+                raise
+
+    def _mfa_cipher(self):
+        """Return the configured Fernet cipher; MFA fails closed without a stable key."""
+        from cryptography.fernet import Fernet
+
+        key = os.environ.get("PONDIQ_MFA_ENCRYPTION_KEY", "").strip()
+        if not key:
+            raise RuntimeError("PONDIQ_MFA_ENCRYPTION_KEY is required to use MFA")
+        try:
+            return Fernet(key.encode("ascii"))
+        except (ValueError, UnicodeEncodeError) as exc:
+            raise RuntimeError("PONDIQ_MFA_ENCRYPTION_KEY must be a valid Fernet key") from exc
+
+    def mfa_enabled(self, user_id: str) -> bool:
+        with self.lock:
+            row = self.conn.execute("SELECT enabled FROM user_mfa WHERE user_id = ?", (user_id,)).fetchone()
+            return bool(row and row["enabled"])
+
+    def begin_mfa_setup(self, user_id: str, current_password: str) -> dict[str, str]:
+        import pyotp
+
+        with self.lock:
+            account = self.conn.execute("SELECT password_hash FROM users WHERE id = ? AND active = 1", (user_id,)).fetchone()
+            existing = self.conn.execute("SELECT enabled FROM user_mfa WHERE user_id = ?", (user_id,)).fetchone()
+            if not account or not verify_password(current_password, account["password_hash"]):
+                raise PermissionError("Current password is incorrect")
+            if existing and existing["enabled"]:
+                raise PermissionError("MFA is already enabled; use the account recovery procedure to replace it")
+        cipher = self._mfa_cipher()
+        secret = pyotp.random_base32()
+        encrypted = cipher.encrypt(secret.encode("ascii")).decode("ascii")
+        with self.lock:
+            updated = self.conn.execute(
+                "INSERT INTO user_mfa (user_id, secret_ciphertext, enabled, created_at, confirmed_at) VALUES (?, ?, 0, ?, NULL) "
+                "ON CONFLICT(user_id) DO UPDATE SET secret_ciphertext = excluded.secret_ciphertext, enabled = 0, created_at = excluded.created_at, confirmed_at = NULL "
+                "WHERE user_mfa.enabled = 0",
+                (user_id, encrypted, utc_now_iso()),
+            )
+            if updated.rowcount != 1:
+                raise PermissionError("MFA is already enabled; use the account recovery procedure to replace it")
+            self.conn.execute("DELETE FROM mfa_recovery_codes WHERE user_id = ?", (user_id,))
+            self.conn.commit()
+        return {"secret": secret, "provisioning_uri": pyotp.TOTP(secret).provisioning_uri(name=user_id, issuer_name="PondIQ")}
+
+    def confirm_mfa_setup(self, user_id: str, code: str) -> Optional[list[str]]:
+        import pyotp
+        from datetime import datetime
+
+        with self.lock:
+            row = self.conn.execute("SELECT secret_ciphertext, enabled FROM user_mfa WHERE user_id = ?", (user_id,)).fetchone()
+            if not row or row["enabled"]:
+                return None
+            secret = self._mfa_cipher().decrypt(row["secret_ciphertext"].encode("ascii")).decode("ascii")
+            totp = pyotp.TOTP(secret)
+            current_counter = totp.timecode(datetime.now(timezone.utc))
+            matched = [step for step in (current_counter - 1, current_counter, current_counter + 1)
+                       if totp.verify(str(code).replace(" ", ""), for_time=datetime.fromtimestamp(step * totp.interval, timezone.utc))]
+            if not matched:
+                return None
+            codes = [secrets.token_hex(16).upper() for _ in range(10)]
+            self.conn.execute("DELETE FROM mfa_recovery_codes WHERE user_id = ?", (user_id,))
+            for recovery in codes:
+                digest = hashlib.sha256(recovery.encode("ascii")).hexdigest()
+                self.conn.execute(
+                    "INSERT INTO mfa_recovery_codes (user_id, code_hash, created_at) VALUES (?, ?, ?)",
+                    (user_id, digest, utc_now_iso()),
+                )
+            enabled = self.conn.execute(
+                "UPDATE user_mfa SET enabled = 1, confirmed_at = ?, last_totp_counter = -1 WHERE user_id = ? AND enabled = 0",
+                (utc_now_iso(), user_id),
+            )
+            if enabled.rowcount != 1:
+                self.conn.rollback()
+                return None
+            self._audit_account_event(user_id, "ACCOUNT_MFA_ENABLED", "Authenticator MFA enabled", {"method": "TOTP"})
+            self.conn.commit()
+            return codes
+
+    def create_mfa_challenge(self, user_id: str) -> str:
+        token = secrets.token_urlsafe(32)
+        digest = hashlib.sha256(token.encode("utf-8")).hexdigest()
+        with self.lock:
+            self.conn.execute("DELETE FROM mfa_challenges WHERE expires_at <= ?", (utc_now_iso(),))
+            self.conn.execute(
+                "INSERT INTO mfa_challenges (token_hash, user_id, created_at, expires_at, attempts) VALUES (?, ?, ?, ?, 0)",
+                (digest, user_id, utc_now_iso(), utc_now_iso(5)),
+            )
+            self.conn.commit()
+        return token
+
+    def mfa_challenge_identity(self, challenge: str) -> Optional[str]:
+        digest = hashlib.sha256(str(challenge).encode("utf-8")).hexdigest()
+        with self.lock:
+            row = self.conn.execute(
+                "SELECT user_id FROM mfa_challenges WHERE token_hash = ? AND expires_at > ?",
+                (digest, utc_now_iso()),
+            ).fetchone()
+            return str(row["user_id"]) if row else None
+
+    def verify_mfa_challenge(self, challenge: str, code: str) -> Optional[dict[str, Any]]:
+        import pyotp
+        from datetime import datetime
+
+        token_hash = hashlib.sha256(str(challenge).encode("utf-8")).hexdigest()
+        with self.lock:
+            row = self.conn.execute(
+                "SELECT c.user_id, c.attempts, u.username, u.display_name, u.active, m.secret_ciphertext "
+                "FROM mfa_challenges c JOIN users u ON u.id = c.user_id "
+                "JOIN user_mfa m ON m.user_id = u.id "
+                "WHERE c.token_hash = ? AND c.expires_at > ? AND m.enabled = 1",
+                (token_hash, utc_now_iso()),
+            ).fetchone()
+            if not row or not row["active"] or int(row["attempts"]) >= 5:
+                self.conn.execute("DELETE FROM mfa_challenges WHERE token_hash = ?", (token_hash,))
+                self.conn.commit()
+                return None
+
+            valid = False
+            used_recovery_code = False
+            normalized = str(code).strip().replace(" ", "").upper()
+            if normalized.isdigit() and len(normalized) == 6:
+                secret = self._mfa_cipher().decrypt(row["secret_ciphertext"].encode("ascii")).decode("ascii")
+                totp = pyotp.TOTP(secret)
+                current_counter = totp.timecode(datetime.now(timezone.utc))
+                matched = [step for step in (current_counter - 1, current_counter, current_counter + 1)
+                           if totp.verify(normalized, for_time=datetime.fromtimestamp(step * totp.interval, timezone.utc))]
+                if matched:
+                    accepted_counter = max(matched)
+                    consumed = self.conn.execute(
+                        "UPDATE user_mfa SET last_totp_counter = ? WHERE user_id = ? AND last_totp_counter < ?",
+                        (accepted_counter, row["user_id"], accepted_counter),
+                    )
+                    valid = consumed.rowcount == 1
+            else:
+                digest = hashlib.sha256(normalized.encode("ascii", errors="ignore")).hexdigest()
+                recovery = self.conn.execute(
+                    "SELECT 1 FROM mfa_recovery_codes WHERE user_id = ? AND code_hash = ? AND used_at IS NULL",
+                    (row["user_id"], digest),
+                ).fetchone()
+                if recovery:
+                    consumed = self.conn.execute(
+                        "UPDATE mfa_recovery_codes SET used_at = ? WHERE user_id = ? AND code_hash = ? AND used_at IS NULL",
+                        (utc_now_iso(), row["user_id"], digest),
+                    )
+                    valid = consumed.rowcount == 1
+                    used_recovery_code = valid
+
+            if not valid:
+                self.conn.execute("UPDATE mfa_challenges SET attempts = attempts + 1 WHERE token_hash = ?", (token_hash,))
+                self.conn.commit()
+                return None
+
+            self.conn.execute("DELETE FROM mfa_challenges WHERE token_hash = ?", (token_hash,))
+            memberships = self.conn.execute(
+                "SELECT fm.farm_id, fm.role, f.name AS farm_name, f.district "
+                "FROM farm_memberships fm JOIN farms f ON f.id = fm.farm_id WHERE fm.user_id = ? ORDER BY f.name",
+                (row["user_id"],),
+            ).fetchall()
+            if not memberships:
+                self.conn.commit()
+                return None
+            if used_recovery_code:
+                self._audit_account_event(row["user_id"], "ACCOUNT_MFA_RECOVERY_CODE_USED", "One-time MFA recovery code consumed", {"method": "recovery_code"})
+            token = secrets.token_urlsafe(24)
+            self.conn.execute(
+                "INSERT INTO sessions (token, user_id, created_at, expires_at) VALUES (?, ?, ?, ?)",
+                (hashlib.sha256(token.encode("utf-8")).hexdigest(), row["user_id"], utc_now_iso(), utc_now_iso(720)),
+            )
+            self.conn.commit()
+            farm_roles = [
+                {"farm_id": m["farm_id"], "farm_name": m["farm_name"], "district": m["district"], "role": m["role"]}
+                for m in memberships
+            ]
+            role = farm_roles[0]["role"] if len(farm_roles) == 1 else None
+            user = {
+                "id": row["user_id"], "username": row["username"], "display_name": row["display_name"],
+                "role": role, "permissions": sorted(ROLE_PERMISSIONS.get(role, set())),
+                "farm_ids": [m["farm_id"] for m in farm_roles], "farm_roles": farm_roles,
+                "mfa_enabled": True,
+            }
+            return {"token": token, "user": user}
+
     def logout(self, token: Optional[str]) -> bool:
         if not token:
             return False

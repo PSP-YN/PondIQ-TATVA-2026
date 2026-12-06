@@ -1,0 +1,20 @@
+{
+  "Rules": [
+    {
+      "ID": "PondIQEncryptedPostgresBackups-35DayRetention",
+      "Status": "Enabled",
+      "Filter": {
+        "Prefix": "pondiq/postgres/"
+      },
+      "Expiration": {
+        "Days": 35
+      },
+      "AbortIncompleteMultipartUpload": {
+        "DaysAfterInitiation": 1
+      },
+      "NoncurrentVersionExpiration": {
+        "NoncurrentDays": 35
+      }
+    }
+  ]
+}

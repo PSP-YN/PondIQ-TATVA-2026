@@ -68,6 +68,14 @@ The operations app and simulator backend streaming require explicit username/pas
 
 The older standalone page under the repository's top-level demo directory is a historical prototype. The current TATVA judge walkthrough is the five-pond simulator under docs/simulator/.
 
+### Account security and recovery
+
+The current branch implements optional TOTP authenticator MFA with encrypted secrets and one-use recovery codes, email-verified invitations and email changes, and password recovery that revokes active sessions. Production enrollment requires the Render MFA encryption key and TLS-only SMTP configuration. See the [account security and backup operations runbook](docs/account-security-and-backups.md).
+
+### Encrypted PostgreSQL backups
+
+A six-hour GitHub Actions workflow now creates age-encrypted PostgreSQL custom-format backups, uploads ciphertext to private S3 storage, and verifies a full restore in a disposable PostgreSQL service. It is **not active until the required GitHub secrets, private bucket, lifecycle policy and IAM permissions are configured**. The setup and recovery runbook is [here](docs/account-security-and-backups.md#encrypted-postgresql-backup-automation).
+
 ## No-hardware demo guide
 
 Follow the [software-only MVP demo runbook](docs/demo/no-hardware-mvp-runbook.md) for the repeatable low-oxygen, threshold-boundary, sensor-fault, recovery, alert, and audit walkthrough plus its acceptance checklist. See the [browser E2E test guide](docs/testing/browser-e2e.md) for automated Chromium coverage. The Wokwi circuit is optional and virtual only. To run it in the actual electronics simulator, follow [the Wokwi Hardware Simulation guide](docs/hardware/README.md).

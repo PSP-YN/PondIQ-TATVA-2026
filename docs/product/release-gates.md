@@ -27,5 +27,7 @@ Only claim capabilities that have reproducible evidence. Label simulated reading
 - No customer pilot, signed contract, paid conversion, or validated pricing.
 - No independent actuator feedback or qualified electrical/safety commissioning.
 - Evaluation hosting uses free-tier services and is not a production SLA.
-- MFA, account recovery, scheduled encrypted off-host backups/restore drills, independent security review, and broader multi-farm tests remain release blockers.
+- TOTP MFA, verified-email invitations/email changes, and email password reset are implemented in the current branch; hosted activation remains blocked on Render encryption/SMTP secret provisioning and staging verification.
+- Encrypted PostgreSQL backup and isolated restore verification are implemented in GitHub Actions; the schedule is not active until private S3 storage, age keys, IAM and repository secrets are configured and a successful workflow run is recorded.
+- Independent security review, broader multi-farm adversarial tests, monitoring/alerting and incident response ownership remain release blockers.
 - GitHub Actions runner startup failures have been observed before workflow steps; release CI must execute successfully on a supported runner.

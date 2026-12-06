@@ -499,6 +499,65 @@ def _migration_5_reading_salinity(conn: sqlite3.Connection) -> None:
         conn.execute("ALTER TABLE readings ADD COLUMN salinity_ppt REAL")
 
 
+def _migration_6_account_mfa(conn: sqlite3.Connection) -> None:
+    """Add encrypted TOTP enrollment, short-lived login challenges and one-use recovery codes."""
+    _execute_sql_script(conn, """
+    CREATE TABLE IF NOT EXISTS user_mfa (
+        user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+        secret_ciphertext TEXT NOT NULL,
+        enabled INTEGER NOT NULL DEFAULT 0,
+        created_at TEXT NOT NULL,
+        confirmed_at TEXT, last_totp_counter INTEGER NOT NULL DEFAULT -1
+    );
+    CREATE TABLE IF NOT EXISTS mfa_challenges (
+        token_hash TEXT PRIMARY KEY,
+        user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        created_at TEXT NOT NULL,
+        expires_at TEXT NOT NULL,
+        attempts INTEGER NOT NULL DEFAULT 0
+    );
+    CREATE INDEX IF NOT EXISTS idx_mfa_challenges_expiry ON mfa_challenges(expires_at);
+    CREATE TABLE IF NOT EXISTS mfa_recovery_codes (
+        user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        code_hash TEXT NOT NULL,
+        created_at TEXT NOT NULL,
+        used_at TEXT,
+        PRIMARY KEY (user_id, code_hash)
+    );
+    """)
+
+
+def _migration_7_verified_email_flows(conn: sqlite3.Connection) -> None:
+    """Add verified-email invitation and password-recovery token storage."""
+    mfa_columns = _table_columns(conn, "user_mfa")
+    if "last_totp_counter" not in mfa_columns:
+        conn.execute("ALTER TABLE user_mfa ADD COLUMN last_totp_counter INTEGER NOT NULL DEFAULT -1")
+    user_columns = _table_columns(conn, "users")
+    if "email" not in user_columns:
+        conn.execute("ALTER TABLE users ADD COLUMN email TEXT")
+    if "email_verified_at" not in user_columns:
+        conn.execute("ALTER TABLE users ADD COLUMN email_verified_at TEXT")
+    _execute_sql_script(conn, """
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_users_email_unique ON users(email) WHERE email IS NOT NULL;
+    CREATE TABLE IF NOT EXISTS invitation_tokens (
+        token_hash TEXT PRIMARY KEY, farm_id TEXT NOT NULL REFERENCES farms(id) ON DELETE CASCADE,
+        username TEXT NOT NULL, email TEXT NOT NULL, display_name TEXT NOT NULL, role TEXT NOT NULL,
+        created_at TEXT NOT NULL, expires_at TEXT NOT NULL, used_at TEXT
+    );
+    CREATE INDEX IF NOT EXISTS idx_invitation_expiry ON invitation_tokens(expires_at);
+    CREATE TABLE IF NOT EXISTS password_reset_tokens (
+        token_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        created_at TEXT NOT NULL, expires_at TEXT NOT NULL, used_at TEXT
+    );
+    CREATE INDEX IF NOT EXISTS idx_password_reset_expiry ON password_reset_tokens(expires_at);
+    CREATE TABLE IF NOT EXISTS email_verification_tokens (
+        token_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        email TEXT NOT NULL, created_at TEXT NOT NULL, expires_at TEXT NOT NULL, used_at TEXT
+    );
+    CREATE INDEX IF NOT EXISTS idx_email_verification_expiry ON email_verification_tokens(expires_at);
+    """)
+
+
 # Ordered, append-only migration registry. Never edit an already released migration;
 # add the next integer version with its own tested upgrade function instead.
 MIGRATIONS: tuple[tuple[int, str, Any], ...] = (
@@ -507,6 +566,8 @@ MIGRATIONS: tuple[tuple[int, str, Any], ...] = (
     (3, "Add immutable-reading provenance and device sequence idempotency", _migration_3_reading_provenance),
     (4, "Add sensor identity and calibration evidence provenance", _migration_4_sensor_identity_and_calibration_evidence),
     (5, "Persist salinity context on sensor readings", _migration_5_reading_salinity),
+    (6, "Add encrypted TOTP MFA and one-use recovery code storage", _migration_6_account_mfa),
+    (7, "Add verified-email invitation and password recovery flows", _migration_7_verified_email_flows),
 )
 SCHEMA_VERSION = MIGRATIONS[-1][0]
 

@@ -1,0 +1,65 @@
+name: PondIQ encrypted PostgreSQL backups
+
+on:
+  schedule:
+    - cron: '17 */6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pondiq-encrypted-backup
+  cancel-in-progress: false
+
+jobs:
+  backup-and-restore-verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: restore_test
+          POSTGRES_PASSWORD: restore_test_password
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U restore_test -d postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: ${{ secrets.PONDIQ_BACKUP_DATABASE_URL }}
+      BACKUP_AGE_RECIPIENT: ${{ secrets.PONDIQ_BACKUP_AGE_RECIPIENT }}
+      BACKUP_AGE_IDENTITY: ${{ secrets.PONDIQ_BACKUP_AGE_IDENTITY }}
+      BACKUP_S3_BUCKET: ${{ secrets.PONDIQ_BACKUP_S3_BUCKET }}
+      AWS_REGION: ${{ secrets.PONDIQ_BACKUP_AWS_REGION }}
+      AWS_ACCESS_KEY_ID: ${{ secrets.PONDIQ_BACKUP_AWS_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.PONDIQ_BACKUP_AWS_SECRET_ACCESS_KEY }}
+      AWS_DEFAULT_REGION: ${{ secrets.PONDIQ_BACKUP_AWS_REGION }}
+      PGHOST: 127.0.0.1
+      PGPORT: '5432'
+      PGUSER: restore_test
+      PGPASSWORD: restore_test_password
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install PostgreSQL tools and age encryption
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y age postgresql-client
+      - name: Validate backup configuration without exposing secrets
+        run: |
+          for name in DATABASE_URL BACKUP_AGE_RECIPIENT BACKUP_AGE_IDENTITY BACKUP_S3_BUCKET AWS_REGION AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY; do
+            if [ -z "${!name}" ]; then echo "Missing required GitHub secret for $name" >&2; exit 1; fi
+          done
+          aws sts get-caller-identity >/dev/null
+      - name: Create encrypted off-host backup
+        run: ./tools/postgres_backup.sh
+      - name: Verify encrypted backup by restoring into disposable PostgreSQL
+        run: |
+          printf '%s\n' "$BACKUP_AGE_IDENTITY" > "$RUNNER_TEMP/pondiq-backup-age-identity"
+          chmod 600 "$RUNNER_TEMP/pondiq-backup-age-identity"
+          export BACKUP_AGE_IDENTITY_FILE="$RUNNER_TEMP/pondiq-backup-age-identity"
+          ./tools/verify_postgres_backup.sh

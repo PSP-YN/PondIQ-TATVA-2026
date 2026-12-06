@@ -24,6 +24,7 @@ from fastapi.responses import JSONResponse, Response
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from backend.bootstrap import bootstrap_first_admin
+from backend.mailer import MailDeliveryError, send_transactional_email
 from backend.database import DEFAULT_DB_PATH, ROLE_PERMISSIONS, utc_now_iso
 from backend.server import (
     MAX_REQUEST_BODY_BYTES,
@@ -404,7 +405,74 @@ def create_asgi_app(pond_app: Optional[PondIQApp] = None) -> FastAPI:
         except RateLimitUnavailable:
             pond_app.logout(result["token"])
             raise APIError(503, {"error": "Login protection is temporarily unavailable"})
-        return result
+        if pond_app.mfa_enabled(result["user"]["id"]):
+            pond_app.logout(result["token"])
+            challenge = pond_app.create_mfa_challenge(result["user"]["id"])
+            return JSONResponse(
+                status_code=200,
+                content={"mfa_required": True, "challenge_token": challenge},
+                headers={"Cache-Control": "no-store"},
+            )
+        result["user"]["mfa_enabled"] = False
+        return JSONResponse(status_code=200, content=result, headers={"Cache-Control": "no-store"})
+
+    @api.post("/api/auth/mfa/verify")
+    def verify_mfa(request: Request, payload: dict[str, Any] = Body(default={})):
+        pond_app = get_app(request)
+        challenge = str(payload.get("challenge_token") or "")
+        identity = pond_app.mfa_challenge_identity(challenge)
+        if not identity:
+            raise APIError(401, {"error": "Invalid or expired MFA challenge/code"})
+        client_ip = _client_ip(request, pond_app)
+        try:
+            allowed, retry_after, reservation = pond_app.login_limiter.check(client_ip, f"mfa:{identity}")
+        except RateLimitUnavailable:
+            raise APIError(503, {"error": "Login protection is temporarily unavailable"})
+        if not allowed:
+            return JSONResponse(
+                status_code=429, content={"error": "Too many MFA attempts. Try again later."},
+                headers={"Retry-After": str(retry_after), "Cache-Control": "no-store"},
+            )
+        result = pond_app.verify_mfa_challenge(challenge, str(payload.get("code") or ""))
+        if not result:
+            raise APIError(401, {"error": "Invalid or expired MFA challenge/code"})
+        try:
+            pond_app.login_limiter.clear_identity(client_ip, f"mfa:{identity}", reservation)
+        except RateLimitUnavailable:
+            pond_app.logout(result["token"])
+            raise APIError(503, {"error": "Login protection is temporarily unavailable"})
+        return JSONResponse(status_code=200, content=result, headers={"Cache-Control": "no-store"})
+
+    @api.post("/api/auth/mfa/setup")
+    def setup_mfa(request: Request, payload: dict[str, Any] = Body(default={})):
+        pond_app = get_app(request)
+        user = _current_user(request, pond_app)
+        if not user:
+            raise APIError(401, {"error": "Authentication required"})
+        try:
+            result = pond_app.begin_mfa_setup(user["id"], str(payload.get("current_password") or ""))
+        except PermissionError as exc:
+            raise APIError(403, {"error": str(exc)})
+        except RuntimeError as exc:
+            raise APIError(503, {"error": str(exc)})
+        return JSONResponse(status_code=200, content=result, headers={"Cache-Control": "no-store"})
+
+    @api.post("/api/auth/mfa/confirm")
+    def confirm_mfa(request: Request, payload: dict[str, Any] = Body(default={})):
+        pond_app = get_app(request)
+        user = _current_user(request, pond_app)
+        if not user:
+            raise APIError(401, {"error": "Authentication required"})
+        try:
+            codes = pond_app.confirm_mfa_setup(user["id"], str(payload.get("code") or ""))
+        except RuntimeError as exc:
+            raise APIError(503, {"error": str(exc)})
+        if not codes:
+            raise APIError(400, {"error": "Authenticator code is invalid; MFA was not enabled"})
+        return JSONResponse(
+            status_code=200, content={"enabled": True, "recovery_codes": codes},
+            headers={"Cache-Control": "no-store"},
+        )
 
     @api.post("/api/auth/logout")
     def logout(request: Request):
@@ -415,10 +483,126 @@ def create_asgi_app(pond_app: Optional[PondIQApp] = None) -> FastAPI:
             raise APIError(401, {"error": "Session is already invalid or expired"})
         return {"ok": True}
 
+    @api.post("/api/invitations")
+    def create_invitation(request: Request, payload: dict[str, Any] = Body(default={})):
+        pond_app = get_app(request)
+        actor = _require_permission(request, pond_app, "manage_users")
+        public_url = os.environ.get("PONDIQ_PUBLIC_APP_URL", "").strip().rstrip("/")
+        if not public_url.startswith("https://"):
+            raise APIError(503, {"error": "PONDIQ_PUBLIC_APP_URL must be configured with the HTTPS application URL"})
+        status, result = pond_app.create_invitation(
+            actor["farm_id"], str(payload.get("username") or ""), str(payload.get("email") or ""),
+            str(payload.get("display_name") or ""), str(payload.get("role") or "operator"),
+        )
+        if status != 201:
+            return _result(status, result)
+        link = f"{public_url}/app/?invite={result['token']}"
+        body = (
+            f"You have been invited to PondIQ by a farm administrator.\n\n"
+            f"Username: {result['username']}\n"
+            f"This invitation expires in 24 hours and can be used once.\n\n"
+            f"Accept the invitation and set your password: {link}\n\n"
+            "If you were not expecting this invitation, ignore this message."
+        )
+        try:
+            send_transactional_email(result["email"], "Your PondIQ account invitation", body)
+        except MailDeliveryError as exc:
+            pond_app.discard_invitation(result["token"])
+            raise APIError(503, {"error": str(exc)})
+        return JSONResponse(status_code=202, content={"ok": True, "email": result["email"], "expires_in_hours": 24})
+
+    @api.post("/api/invitations/accept")
+    def accept_invitation(request: Request, payload: dict[str, Any] = Body(default={})):
+        pond_app = get_app(request)
+        status, result = pond_app.accept_invitation(str(payload.get("token") or ""), str(payload.get("password") or ""))
+        return _result(status, result)
+
+    @api.post("/api/auth/email/change")
+    def request_email_change(request: Request, payload: dict[str, Any] = Body(default={})):
+        pond_app = get_app(request)
+        user = _current_user(request, pond_app)
+        if not user:
+            raise APIError(401, {"error": "Authentication required"})
+        public_url = os.environ.get("PONDIQ_PUBLIC_APP_URL", "").strip().rstrip("/")
+        if not public_url.startswith("https://"):
+            raise APIError(503, {"error": "PONDIQ_PUBLIC_APP_URL must be configured with the HTTPS application URL"})
+        try:
+            allowed, retry_after, _reservation = pond_app.login_limiter.check(
+                _client_ip(request, pond_app), f"email-change:{user['id']}"
+            )
+        except RateLimitUnavailable:
+            raise APIError(503, {"error": "Account security protection is temporarily unavailable"})
+        if not allowed:
+            return JSONResponse(status_code=429, content={"error": "Too many email-change requests. Try again later."}, headers={"Retry-After": str(retry_after), "Cache-Control": "no-store"})
+        try:
+            token = pond_app.request_email_verification(
+                user["id"], str(payload.get("email") or ""), str(payload.get("current_password") or "")
+            )
+        except PermissionError as exc:
+            raise APIError(403, {"error": str(exc)})
+        except ValueError as exc:
+            raise APIError(400, {"error": str(exc)})
+        email = str(payload.get("email") or "").strip().lower()
+        try:
+            send_transactional_email(
+                email, "Verify your PondIQ email address",
+                f"Confirm this email address for your PondIQ account within 60 minutes: {public_url}/app/?verify_email={token}\n\n"
+                "If you did not request this change, ignore this message.",
+            )
+        except MailDeliveryError as exc:
+            pond_app.discard_email_verification(token)
+            raise APIError(503, {"error": str(exc)})
+        return JSONResponse(status_code=202, content={"ok": True, "message": "Verification link sent."}, headers={"Cache-Control": "no-store"})
+
+    @api.post("/api/auth/email/verify")
+    def verify_email_change(request: Request, payload: dict[str, Any] = Body(default={})):
+        status, result = get_app(request).verify_email_change(str(payload.get("token") or ""))
+        return _result(status, result)
+
+    @api.post("/api/auth/password-reset/request")
+    def request_password_reset(request: Request, payload: dict[str, Any] = Body(default={})):
+        pond_app = get_app(request)
+        email = str(payload.get("email") or "")
+        try:
+            allowed, retry_after, _reservation = pond_app.login_limiter.check(
+                _client_ip(request, pond_app), f"password-reset:{email.strip().lower()}"
+            )
+        except RateLimitUnavailable:
+            raise APIError(503, {"error": "Account recovery protection is temporarily unavailable"})
+        if not allowed:
+            return JSONResponse(status_code=429, content={"error": "Too many recovery requests. Try again later."}, headers={"Retry-After": str(retry_after), "Cache-Control": "no-store"})
+        token = pond_app.create_password_reset(email)
+        public_url = os.environ.get("PONDIQ_PUBLIC_APP_URL", "").strip().rstrip("/")
+        if token:
+            if not public_url.startswith("https://"):
+                pond_app.discard_password_reset(token)
+            else:
+                try:
+                    send_transactional_email(
+                        email.strip().lower(), "Reset your PondIQ password",
+                        "A password reset was requested for your PondIQ account.\n\n"
+                        f"Use this link within 30 minutes: {public_url}/app/?reset={token}\n\n"
+                        "All existing sessions will be revoked after the password is changed. "
+                        "If you did not request this, ignore this message.",
+                    )
+                except MailDeliveryError:
+                    pond_app.discard_password_reset(token)
+                    logger.exception("Password reset email delivery failed")
+        # Do not disclose whether the address is registered or verified.
+        return JSONResponse(status_code=202, content={"ok": True, "message": "If the address is registered and verified, a reset link will be sent."}, headers={"Cache-Control": "no-store"})
+
+    @api.post("/api/auth/password-reset/confirm")
+    def confirm_password_reset(request: Request, payload: dict[str, Any] = Body(default={})):
+        pond_app = get_app(request)
+        status, result = pond_app.accept_password_reset(str(payload.get("token") or ""), str(payload.get("password") or ""))
+        return _result(status, result)
+
     @api.post("/api/users")
     def create_user(request: Request, payload: dict[str, Any] = Body(default={})):
         pond_app = get_app(request)
         user = _require_permission(request, pond_app, "manage_users")
+        if os.environ.get("PONDIQ_ENV", "development").strip().lower() == "production":
+            raise APIError(410, {"error": "Direct password provisioning is disabled in production; use verified email invitations"})
         status, result = pond_app.create_farm_user(
             user["farm_id"],
             str(payload.get("username") or ""),

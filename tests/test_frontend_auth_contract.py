@@ -21,6 +21,18 @@ class TestOperationsFrontendAuthContract(unittest.TestCase):
         self.assertIn('id="device-key-result"', html)
         self.assertIn('result.api_key_once', html)
 
+    def test_account_security_ui_exposes_mfa_verified_email_invites_and_recovery(self):
+        html = (Path(__file__).resolve().parents[1] / "docs" / "app" / "index.html").read_text(encoding="utf-8")
+        self.assertIn('id="btn-mfa-setup"', html)
+        self.assertIn('/api/auth/mfa/verify', html)
+        self.assertIn('/api/auth/mfa/confirm', html)
+        self.assertIn('id="btn-email-verify"', html)
+        self.assertIn('/api/auth/email/change', html)
+        self.assertIn('/api/auth/password-reset/request', html)
+        self.assertIn('name="email" type="email"', html)
+        self.assertIn('/api/invitations', html)
+        self.assertNotIn('name="password" type="password" minlength="12" maxlength="200" required autocomplete="new-password"', html)
+
     def test_simulator_does_not_embed_credentials_or_auto_login(self):
         simulator = (Path(__file__).resolve().parents[1] / "docs" / "simulator" / "index.html").read_text(encoding="utf-8")
         self.assertNotIn("pondiq123", simulator)

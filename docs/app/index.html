@@ -225,8 +225,11 @@
               <input id="login-password" name="password" type="password" autocomplete="current-password" required maxlength="200" />
             </div>
             <button class="btn w-full" type="submit" id="btn-login">Sign in</button>
+            <button class="btn btn-sm w-full" type="button" id="btn-password-reset">Forgot password?</button>
             <button class="btn btn-sm w-full" type="button" id="btn-logout">Sign out</button>
             <p id="auth-status" class="xs muted" role="status" aria-live="polite">Not signed in</p>
+            <button id="btn-mfa-setup" class="btn btn-sm w-full" type="button" hidden>Enable authenticator MFA</button>
+            <button id="btn-email-verify" class="btn btn-sm w-full" type="button" hidden>Verify account email</button>
             <div id="farm-switcher" class="grid" style="gap:0.35rem;" hidden>
               <label for="active-farm-select">Active hatchery</label>
               <select id="active-farm-select" aria-label="Active hatchery"></select>
@@ -328,10 +331,18 @@
       loginButton.disabled = true;
       loginButton.textContent = "Signing in…";
       try {
-        const res = await apiFetch("/api/auth/login", {
+        let res = await apiFetch("/api/auth/login", {
           method: "POST",
           body: JSON.stringify({ username, password }),
         });
+        if (res.mfa_required) {
+          const code = window.prompt("Enter your 6-digit authenticator code or a one-use recovery code.");
+          if (!code) { appState.authMessage = "MFA verification cancelled. No session was created."; return; }
+          res = await apiFetch("/api/auth/mfa/verify", {
+            method: "POST",
+            body: JSON.stringify({ challenge_token: res.challenge_token, code }),
+          });
+        }
         appState.token = res.token;
         appState.user = res.user;
         appState.deviceKeyOnce = null;
@@ -479,8 +490,16 @@
         });
       });
       document.getElementById("auth-status").textContent = appState.user
-        ? `Signed in as ${appState.user.display_name}`
+        ? `Signed in as ${appState.user.display_name}${appState.user.mfa_enabled ? " · MFA enabled" : ""}`
         : appState.authMessage;
+      const mfaButton = document.getElementById("btn-mfa-setup");
+      if (mfaButton) {
+        mfaButton.hidden = !appState.user;
+        mfaButton.disabled = Boolean(appState.user?.mfa_enabled);
+        mfaButton.textContent = appState.user?.mfa_enabled ? "Authenticator MFA enabled" : "Enable authenticator MFA";
+      }
+      const emailButton = document.getElementById("btn-email-verify");
+      if (emailButton) { emailButton.hidden = !appState.user; emailButton.textContent = appState.user?.email_verified_at ? "Change verified email" : "Add and verify account email"; }
       const farmSwitcher = document.getElementById("farm-switcher");
       const farmSelect = document.getElementById("active-farm-select");
       if (farmSwitcher && farmSelect) {
@@ -1327,13 +1346,13 @@
         <div class="split-2">
           <div class="card">
             <h3>Provision Farm User</h3>
-            <p class="xs muted mb-2">Creates a new login and grants access only to the active hatchery. Passwords must be at least 12 characters.</p>
+            <p class="xs muted mb-2">Invite a new member by verified email. The recipient sets their own password through a single-use link that expires after 24 hours.</p>
             <form id="farm-user-form" class="grid" style="gap:0.65rem;">
               <div><label>Username</label><input name="username" minlength="3" maxlength="80" required autocomplete="off" /></div>
+              <div><label>Work email</label><input name="email" type="email" maxlength="254" required autocomplete="email" /></div>
               <div><label>Display name</label><input name="display_name" minlength="2" maxlength="120" required /></div>
-              <div><label>Temporary password</label><input name="password" type="password" minlength="12" maxlength="200" required autocomplete="new-password" /></div>
               <div><label>Farm role</label><select name="role">${roles.map((r) => `<option value="${r}">${r}</option>`).join("")}</select></div>
-              <button class="btn btn-primary btn-sm" type="submit">Create user &amp; grant access</button>
+              <button class="btn btn-primary btn-sm" type="submit">Send verified invitation</button>
             </form>
           </div>
           <div class="card">
@@ -1361,9 +1380,9 @@
         event.preventDefault();
         const data = Object.fromEntries(new FormData(event.target).entries());
         try {
-          await apiFetch("/api/users", { method: "POST", body: JSON.stringify(data) });
+          await apiFetch("/api/invitations", { method: "POST", body: JSON.stringify(data) });
           event.target.reset();
-          showToast("Farm user created.");
+          showToast("Invitation sent. The member must accept the link and verify the email address.");
           await loadOverview();
           renderAccessTab(box);
         } catch (error) { showToast(error.message, "error"); }
@@ -1483,6 +1502,41 @@
       await loginUser(username, password);
     });
     document.getElementById("btn-logout").addEventListener("click", logoutUser);
+    document.getElementById("btn-password-reset").addEventListener("click", async () => {
+      const email = window.prompt("Enter the verified email address on your PondIQ account.");
+      if (!email) return;
+      try {
+        await apiFetch("/api/auth/password-reset/request", { method: "POST", body: JSON.stringify({ email }) });
+        showToast("If the address is registered and verified, a reset link will be sent.");
+      } catch (err) { showToast(err.message, "error"); }
+    });
+    document.getElementById("btn-email-verify").addEventListener("click", async () => {
+      if (!appState.token) return;
+      const email = window.prompt("Enter the email address you want to verify.");
+      if (!email) return;
+      const currentPassword = window.prompt("Confirm your current password.");
+      if (!currentPassword) return;
+      try {
+        await apiFetch("/api/auth/email/change", { method: "POST", body: JSON.stringify({ email, current_password: currentPassword }) });
+        showToast("Verification link sent to the requested address.");
+      } catch (err) { showToast(err.message, "error"); }
+    });
+    document.getElementById("btn-mfa-setup").addEventListener("click", async () => {
+      if (!appState.token || appState.user?.mfa_enabled) return;
+      try {
+        const currentPassword = window.prompt("Confirm your current password to enable MFA.");
+        if (!currentPassword) return;
+        const setup = await apiFetch("/api/auth/mfa/setup", { method: "POST", body: JSON.stringify({ current_password: currentPassword }) });
+        window.alert(`Add this account to your authenticator app. You can scan the provisioning URI with a compatible QR app or enter this secret manually:\n\n${setup.secret}\n\n${setup.provisioning_uri}\n\nThe secret is shown only during setup.`);
+        const code = window.prompt("Enter the current 6-digit authenticator code to confirm setup.");
+        if (!code) return;
+        const confirmed = await apiFetch("/api/auth/mfa/confirm", { method: "POST", body: JSON.stringify({ code }) });
+        appState.user.mfa_enabled = true;
+        window.alert(`Save these one-time recovery codes somewhere secure. Each code works once. They will not be shown again:\n\n${confirmed.recovery_codes.join("\n")}`);
+        showToast("Authenticator MFA enabled.");
+        renderSidebar();
+      } catch (err) { showToast(err.message, "error"); }
+    });
     document.getElementById("btn-reset-demo").addEventListener("click", async () => {
       try {
         await apiFetch("/api/reset-demo", { method: "POST", body: "{}" });
@@ -1494,6 +1548,42 @@
     });
 
     (async () => {
+      const params = new URLSearchParams(window.location.search);
+      const inviteToken = params.get("invite");
+      const resetToken = params.get("reset");
+      const emailToken = params.get("verify_email");
+      if (emailToken) {
+        try {
+          await apiFetch("/api/auth/email/verify", { method: "POST", body: JSON.stringify({ token: emailToken }) });
+          appState.authMessage = "Email address verified. Password recovery is now available for this account.";
+          showToast(appState.authMessage);
+        } catch (err) { appState.authMessage = err.message; showToast(err.message, "error"); }
+        params.delete("verify_email");
+        history.replaceState({}, "", `${window.location.pathname}${params.toString() ? `?${params}` : ""}`);
+      } else if (inviteToken) {
+        const password = window.prompt("Accept your verified PondIQ invitation. Create a password of at least 12 characters.");
+        if (password) {
+          try {
+            const accepted = await apiFetch("/api/invitations/accept", { method: "POST", body: JSON.stringify({ token: inviteToken, password }) });
+            document.getElementById("login-username").value = accepted.username;
+            appState.authMessage = "Invitation accepted and email verified. Sign in with your new password.";
+            showToast(appState.authMessage);
+          } catch (err) { appState.authMessage = err.message; showToast(err.message, "error"); }
+        }
+        params.delete("invite");
+        history.replaceState({}, "", `${window.location.pathname}${params.toString() ? `?${params}` : ""}`);
+      } else if (resetToken) {
+        const password = window.prompt("Set your new PondIQ password (at least 12 characters). All existing sessions will be revoked.");
+        if (password) {
+          try {
+            await apiFetch("/api/auth/password-reset/confirm", { method: "POST", body: JSON.stringify({ token: resetToken, password }) });
+            appState.authMessage = "Password updated. Sign in again with your new password.";
+            showToast(appState.authMessage);
+          } catch (err) { appState.authMessage = err.message; showToast(err.message, "error"); }
+        }
+        params.delete("reset");
+        history.replaceState({}, "", `${window.location.pathname}${params.toString() ? `?${params}` : ""}`);
+      }
       await loadOverview();
       renderSidebar();
       renderTabs();

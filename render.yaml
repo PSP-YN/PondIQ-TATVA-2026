@@ -21,3 +21,17 @@ services:
         sync: false
       - key: PONDIQ_BOOTSTRAP_TOKEN
         sync: false
+      - key: PONDIQ_PUBLIC_APP_URL
+        value: https://pondiq.vercel.app
+      - key: PONDIQ_MFA_ENCRYPTION_KEY
+        sync: false
+      - key: PONDIQ_SMTP_HOST
+        sync: false
+      - key: PONDIQ_SMTP_PORT
+        value: "587"
+      - key: PONDIQ_SMTP_USERNAME
+        sync: false
+      - key: PONDIQ_SMTP_PASSWORD
+        sync: false
+      - key: PONDIQ_SMTP_FROM
+        sync: false
