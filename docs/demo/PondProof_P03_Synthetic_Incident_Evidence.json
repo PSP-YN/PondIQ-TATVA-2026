@@ -1,0 +1,276 @@
+{
+  "schema": "pondiq.incident-evidence.v1",
+  "generated_at": "2026-12-06T18:14:09.270Z",
+  "source": "PondProof browser simulator",
+  "provenance": "SYNTHETIC — generated in the browser; not a field observation. Pond, species, batch and biomass metadata are fictional demo fixtures.",
+  "scenario": "high-do",
+  "simulation_clock": "05:15",
+  "weather": "sunny",
+  "controller": {
+    "mode": "AUTO",
+    "dissolved_oxygen_unit": "mg/L",
+    "auto_on_below": 4,
+    "hysteresis_hold_from": 4,
+    "hysteresis_hold_to": 5.2,
+    "auto_off_above": 5.2,
+    "risk_bands": {
+      "critical_below": 3,
+      "warning_from": 3,
+      "normal_from": 4.5
+    }
+  },
+  "pond": {
+    "id": "pond-01",
+    "code": "P-01",
+    "name": "Broodstock Alpha",
+    "species": "Catla",
+    "batch": "MY-CAT-2611-A",
+    "biomass_kg": 480,
+    "modelled_water_do_mg_l": 6,
+    "reported_sensor_do_mg_l": 6,
+    "sensor_bias_mg_l": 0,
+    "temperature_c": 27.4,
+    "ph": 7.5,
+    "tds_ppm": 340,
+    "sensor_fault_injected": false,
+    "telemetry_stale_seconds": 0,
+    "feed_load_index": 0,
+    "simulated_aerator_available": false,
+    "simulated_aerator_command": false,
+    "physical_feedback": "UNVERIFIED — simulation only",
+    "risk_status": "Normal",
+    "validation": {
+      "valid": true,
+      "flags": []
+    },
+    "decision_reason": "DO 6.00 mg/L > 5.2 mg/L OFF threshold -> Request Aerator OFF"
+  },
+  "trace": {
+    "recent_samples": [
+      {
+        "do_mg_l": 6.75,
+        "valid": 1,
+        "risk_status": "Normal",
+        "aerator_commanded": 0
+      },
+      {
+        "do_mg_l": 6.69,
+        "valid": 1,
+        "risk_status": "Normal",
+        "aerator_commanded": 0
+      },
+      {
+        "do_mg_l": 6.63,
+        "valid": 1,
+        "risk_status": "Normal",
+        "aerator_commanded": 0
+      },
+      {
+        "do_mg_l": 6.57,
+        "valid": 1,
+        "risk_status": "Normal",
+        "aerator_commanded": 0
+      },
+      {
+        "do_mg_l": 6.51,
+        "valid": 1,
+        "risk_status": "Normal",
+        "aerator_commanded": 0
+      },
+      {
+        "do_mg_l": 6.45,
+        "valid": 1,
+        "risk_status": "Normal",
+        "aerator_commanded": 0
+      },
+      {
+        "do_mg_l": 6.39,
+        "valid": 1,
+        "risk_status": "Normal",
+        "aerator_commanded": 0
+      },
+      {
+        "do_mg_l": 6.33,
+        "valid": 1,
+        "risk_status": "Normal",
+        "aerator_commanded": 0
+      },
+      {
+        "do_mg_l": 6.27,
+        "valid": 1,
+        "risk_status": "Normal",
+        "aerator_commanded": 0
+      },
+      {
+        "do_mg_l": 6.21,
+        "valid": 1,
+        "risk_status": "Normal",
+        "aerator_commanded": 0
+      },
+      {
+        "do_mg_l": 6.15,
+        "valid": 1,
+        "risk_status": "Normal",
+        "aerator_commanded": 0
+      },
+      {
+        "do_mg_l": 6.09,
+        "valid": 1,
+        "risk_status": "Normal",
+        "aerator_commanded": 0
+      },
+      {
+        "do_mg_l": 6.03,
+        "valid": 1,
+        "risk_status": "Normal",
+        "aerator_commanded": 0
+      },
+      {
+        "do_mg_l": 5.97,
+        "valid": 1,
+        "risk_status": "Normal",
+        "aerator_commanded": 0
+      },
+      {
+        "do_mg_l": 5.91,
+        "valid": 1,
+        "risk_status": "Normal",
+        "aerator_commanded": 0
+      },
+      {
+        "do_mg_l": 5.85,
+        "valid": 1,
+        "risk_status": "Normal",
+        "aerator_commanded": 0
+      },
+      {
+        "do_mg_l": 3.2,
+        "valid": 1,
+        "risk_status": "Warning",
+        "aerator_commanded": 1
+      },
+      {
+        "do_mg_l": 4,
+        "valid": 1,
+        "risk_status": "Warning",
+        "aerator_commanded": 1
+      },
+      {
+        "do_mg_l": null,
+        "valid": 0,
+        "risk_status": "Fault",
+        "aerator_commanded": 1
+      },
+      {
+        "do_mg_l": 4,
+        "valid": 0,
+        "risk_status": "Fault",
+        "aerator_commanded": 1
+      },
+      {
+        "do_mg_l": 3.8,
+        "valid": 1,
+        "risk_status": "Warning",
+        "aerator_commanded": 1
+      },
+      {
+        "do_mg_l": 4.4,
+        "valid": 1,
+        "risk_status": "Warning",
+        "aerator_commanded": 1
+      },
+      {
+        "do_mg_l": 6,
+        "valid": 1,
+        "risk_status": "Normal",
+        "aerator_commanded": 0
+      }
+    ],
+    "events": [
+      {
+        "time": "05:15",
+        "msg": "Guided demo scenario applied: high-do",
+        "risk": "Normal"
+      },
+      {
+        "time": "05:15",
+        "msg": "Guided demo scenario applied: sensor-recovery",
+        "risk": "Warning"
+      },
+      {
+        "time": "05:15",
+        "msg": "Guided demo scenario applied: aerator-failure",
+        "risk": "Warning"
+      },
+      {
+        "time": "05:15",
+        "msg": "Guided demo scenario applied: stale",
+        "risk": "Fault"
+      },
+      {
+        "time": "05:15",
+        "msg": "Guided demo scenario applied: sensor-fault",
+        "risk": "Fault"
+      },
+      {
+        "time": "05:15",
+        "msg": "Guided demo scenario applied: threshold",
+        "risk": "Warning"
+      },
+      {
+        "time": "05:15",
+        "msg": "Guided demo scenario applied: low-do",
+        "risk": "Warning"
+      },
+      {
+        "time": "05:15",
+        "msg": "DO 5.85 mg/L > 5.2 mg/L OFF threshold -> Request Aerator OFF",
+        "risk": "Normal"
+      }
+    ]
+  },
+  "fleet_snapshot": [
+    {
+      "code": "P-01",
+      "risk_status": "Normal",
+      "modelled_do_mg_l": 6,
+      "sensor_fault_injected": false,
+      "simulated_aerator_command": false
+    },
+    {
+      "code": "P-02",
+      "risk_status": "Warning",
+      "modelled_do_mg_l": 3.72,
+      "sensor_fault_injected": false,
+      "simulated_aerator_command": true
+    },
+    {
+      "code": "P-03",
+      "risk_status": "Critical",
+      "modelled_do_mg_l": 2.68,
+      "sensor_fault_injected": false,
+      "simulated_aerator_command": true
+    },
+    {
+      "code": "P-04",
+      "risk_status": "Fault",
+      "modelled_do_mg_l": 4.8,
+      "sensor_fault_injected": true,
+      "simulated_aerator_command": true
+    },
+    {
+      "code": "P-05",
+      "risk_status": "Normal",
+      "modelled_do_mg_l": 6.24,
+      "sensor_fault_injected": false,
+      "simulated_aerator_command": false
+    }
+  ],
+  "safety_boundary": "This evidence bundle documents a software simulation only. It does not prove sensor accuracy, biological outcomes, equipment actuation, or field safety.",
+  "integrity": {
+    "algorithm": "SHA-256",
+    "digest_hex": "5533f41b8b273d32023fa4bbbc1c53103d0a4569911965f5809bec39b86adee0",
+    "digest_scope": "SHA-256 of the compact JSON payload before the integrity object was added",
+    "authenticity": "Unsigned client-generated checksum. It can detect accidental changes when independently recomputed, but is not a digital signature or proof of origin."
+  }
+}

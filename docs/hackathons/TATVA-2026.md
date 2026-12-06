@@ -12,7 +12,10 @@
 - **Simulator:** https://pondproof-tatva-2026.vercel.app/simulator/
 - **Protected operations app (account required):** https://pondproof-tatva-2026.vercel.app/app/
 - **Source code (pre-existing PondIQ codebase):** https://github.com/PSP-YN/PondIQ-TATVA-2026
-- **Demo video:** [Silent simulator walkthrough](../demo/pondproof-tatva-demo.mp4)
+- **Demo video:** [Narrated 1080p product walkthrough](../demo/PondProof_TATVA_Narrated_Demo.mp4)
+- **Captions:** [SRT subtitles](../demo/pondproof-tatva-narration.srt) · [Voiceover transcript](../demo/pondproof-tatva-narration.md)
+- **Evidence sample:** [Synthetic incident JSON with recomputable checksum](../demo/PondProof_P03_Synthetic_Incident_Evidence.json)
+- **Simulator validation:** [Seven end-to-end acceptance checks](../demo/pondproof-demo-validation.json)
 - **Judge pitch:** [60-second walkthrough script](../demo/tatva-judge-pitch.md)
 - **Demo screenshot:** [Simulator capture](../demo/pondproof-tatva-simulator.png)
 - **API readiness:** https://pondiq-api-gg5w.onrender.com/api/health/ready

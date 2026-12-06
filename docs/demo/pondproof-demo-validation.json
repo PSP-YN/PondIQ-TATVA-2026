@@ -1,0 +1,56 @@
+{
+  "test": "PondProof interactive simulator walkthrough acceptance",
+  "passed": true,
+  "checks": [
+    {
+      "check": "Low DO requests simulated ON",
+      "passed": true,
+      "observed": {
+        "do": "3.20 mg/L",
+        "command": "Simulated command ON (AUTO)"
+      }
+    },
+    {
+      "check": "Hysteresis holds ON at 4.00",
+      "passed": true,
+      "observed": {
+        "do": "4.00 mg/L",
+        "command": "Simulated command ON (AUTO)"
+      }
+    },
+    {
+      "check": "Sensor fault is surfaced and command held",
+      "passed": true,
+      "observed": {
+        "sensor": "FAULT",
+        "command": "Simulated interlock hold ON"
+      }
+    },
+    {
+      "check": "Stale telemetry is marked",
+      "passed": true,
+      "observed": "Simulation integrity: STALE TELEMETRY. Pond, species, batch and biomass metadata are fictional demo fixtures. No physical equipment is connected; command state is not equipment feedback."
+    },
+    {
+      "check": "Command and equipment availability are distinct",
+      "passed": true,
+      "observed": "Command ON \u2014 simulated aerator unavailable; no oxygen transfer"
+    },
+    {
+      "check": "High DO recovery requests simulated OFF",
+      "passed": true,
+      "observed": {
+        "do": "6.00 mg/L",
+        "command": "Simulated command OFF (AUTO)"
+      }
+    },
+    {
+      "check": "Evidence SHA-256 recomputes",
+      "passed": true,
+      "observed": {
+        "expected": "8d94808afcc1274b90ba47ebc0e0f7621c1ee1e37fdd54266ebecbbbbb7f053b",
+        "actual": "8d94808afcc1274b90ba47ebc0e0f7621c1ee1e37fdd54266ebecbbbbb7f053b"
+      }
+    }
+  ]
+}

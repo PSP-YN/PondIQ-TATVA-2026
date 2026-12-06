@@ -1,0 +1,128 @@
+{
+  "video": "PondProof_TATVA_Narrated_Demo.mp4",
+  "trim_start_seconds": 1.980233654998301,
+  "scenes": [
+    {
+      "index": 1,
+      "title": "Introduction",
+      "start": 1.2349866370059317,
+      "end": 11.951299058004224,
+      "duration": 10.642539682539683
+    },
+    {
+      "index": 2,
+      "title": "Fleet overview",
+      "start": 12.662948818004224,
+      "end": 22.563599876004446,
+      "duration": 9.8259410430839
+    },
+    {
+      "index": 3,
+      "title": "Selected pond",
+      "start": 23.272642446005193,
+      "end": 33.62109942400275,
+      "duration": 10.348390022675737
+    },
+    {
+      "index": 4,
+      "title": "Low oxygen",
+      "start": 34.36041624400241,
+      "end": 47.942831971005944,
+      "duration": 13.50249433106576
+    },
+    {
+      "index": 5,
+      "title": "Hysteresis",
+      "start": 48.689169599005254,
+      "end": 59.994748995006375,
+      "duration": 11.304308390022676
+    },
+    {
+      "index": 6,
+      "title": "Sensor fault",
+      "start": 60.76921655200567,
+      "end": 71.79204225700232,
+      "duration": 10.956009070294785
+    },
+    {
+      "index": 7,
+      "title": "Stale telemetry and aerator failure",
+      "start": 77.30603819600219,
+      "end": 89.77205233300629,
+      "duration": 12.465306122448979
+    },
+    {
+      "index": 8,
+      "title": "Recovery",
+      "start": 93.78691980400617,
+      "end": 103.55680243400275,
+      "duration": 9.767891156462586
+    },
+    {
+      "index": 9,
+      "title": "Evidence export",
+      "start": 105.1287030550011,
+      "end": 119.80031991300348,
+      "duration": 14.589931972789115
+    },
+    {
+      "index": 10,
+      "title": "Closing",
+      "start": 120.506514616005,
+      "end": 131.66871288100083,
+      "duration": 11.16108843537415
+    }
+  ],
+  "audio_segments": [
+    {
+      "start": 1.2349866370059317,
+      "end": 11.877526319545614,
+      "text": "PondProof makes aquaculture oxygen-risk events observable, explainable, and reviewable. This is a software simulation. No physical probe or aerator is connected."
+    },
+    {
+      "start": 12.662948818004224,
+      "end": 22.488889861088126,
+      "text": "Five fictional ponds appear in one fleet view. Each card shows dissolved oxygen, risk status, and a simulated command, helping operators prioritize attention."
+    },
+    {
+      "start": 23.272642446005193,
+      "end": 33.62103246868093,
+      "text": "Select pond P zero one. The oxygen trend, threshold band, water-quality context, controller trace, and ESP thirty-two digital twin connect input to decision."
+    },
+    {
+      "start": 34.36041624400241,
+      "end": 47.86291057506817,
+      "text": "Trigger low oxygen. The synthetic reading falls to three point two milligrams per litre. Below the illustrative four point zero threshold, the controller requests aeration ON. This is a simulated command, not motor feedback."
+    },
+    {
+      "start": 48.689169599005254,
+      "end": 59.99347798902793,
+      "text": "At the four point zero boundary, hysteresis holds the previous command. The OFF rule applies only after recovery above five point two. This avoids rapid switching around a threshold."
+    },
+    {
+      "start": 60.76921655200567,
+      "end": 71.72522562230046,
+      "text": "Inject a sensor fault. The reading becomes invalid, the fault is visible, and the previous simulated command is held. Invalid data is never treated as a trustworthy measurement."
+    },
+    {
+      "start": 77.30603819600219,
+      "end": 89.77134431845117,
+      "text": "A plausible reading can still be stale. Samples older than one hundred and eighty seconds fail freshness validation. Aerator failure also separates an ON command from equipment availability and oxygen transfer."
+    },
+    {
+      "start": 93.78691980400617,
+      "end": 103.55481096046876,
+      "text": "Clear injected faults and restore synthetic sensing. At six point zero milligrams per litre, the high-oxygen recovery preset evaluates the configured OFF command."
+    },
+    {
+      "start": 105.1287030550011,
+      "end": 119.71863502779021,
+      "text": "Export the incident evidence. The JSON includes provenance, thresholds, validation flags, decision reasoning, samples, event trace, and an unsigned SHA two hundred and fifty-six checksum. It is not a digital signature."
+    },
+    {
+      "start": 120.506514616005,
+      "end": 131.66760305137916,
+      "text": "This prototype demonstrates software workflows, not field performance. Sensor calibration, equipment feedback, biological outcomes, and supervised hatchery trials remain to be validated."
+    }
+  ]
+}
